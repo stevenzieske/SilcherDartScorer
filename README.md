@@ -132,10 +132,14 @@ pnpm start
 | Access point | URL |
 |--------------|-----|
 | This machine | http://localhost |
-| Any LAN device (macOS) | http://darts.local |
+| Any LAN device | http://darts.local (iOS, macOS, Windows 10+, Linux) |
 | Any LAN device (IP) | http://&lt;your-ip&gt; |
 
-The proxy automatically registers `darts.local` via mDNS (macOS only). To use a different hostname, set `MDNS_HOST=myname` before starting.
+The proxy answers mDNS queries for `darts.local` itself (pure Node, no `dns-sd` or Avahi needed), so it works the same on macOS, Linux and Windows. It advertises only the LAN address, not Docker bridges. To use a different hostname, set `MDNS_HOST=myname` before starting.
+
+- **Port 80** needs privileges on Linux and macOS. Either start on another port (`PORT=8080 pnpm start`, then use `http://darts.local:8080`) or allow it once on Linux: `sudo sysctl net.ipv4.ip_unprivileged_port_start=80`.
+- **Android** often cannot resolve `.local` names. Use the IP address, or add a DNS entry (for example `darts.lan`) in your router or Pi-hole, with a fixed DHCP lease for the host.
+- A firewall on the host must allow the proxy port.
 
 ---
 
@@ -163,7 +167,7 @@ All configuration lives in `.env` at the project root.
 pnpm start
 ```
 
-Starts all Docker services, then launches the host-level proxy on port 80. The proxy handles LAN routing and registers `darts.local` via mDNS (macOS). Press **Ctrl+C** to stop everything cleanly.
+Starts all Docker services, then launches the host-level proxy on port 80. The proxy handles LAN routing and answers mDNS for `darts.local`. Press **Ctrl+C** to stop everything cleanly.
 
 The first page load after startup may take 15–30 seconds while Vite compiles inside the container. Watch progress with:
 

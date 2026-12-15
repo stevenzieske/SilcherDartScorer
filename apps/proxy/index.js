@@ -3,7 +3,7 @@
 
 const http = require('http')
 const { createProxyServer } = require('http-proxy')
-const { spawn } = require('child_process')
+const mdns = require('multicast-dns')
 const os = require('os')
 
 const PORT     = parseInt(process.env.PORT     ?? '80',                    10)
@@ -13,7 +13,8 @@ const HOSTNAME = process.env.MDNS_HOST         ?? 'darts'  // advertised as <HOS
 // ── LAN IP ────────────────────────────────────────────────────────────────────
 
 function getLanIp() {
-    for (const ifaces of Object.values(os.networkInterfaces())) {
+    for (const [name, ifaces] of Object.entries(os.networkInterfaces())) {
+        if (/^(docker|br-|veth|virbr|vboxnet|vmnet|utun|tailscale)/.test(name)) continue
         for (const iface of (ifaces ?? [])) {
             if (iface.family === 'IPv4' && !iface.internal) return iface.address
         }
@@ -48,68 +49,49 @@ server.on('error', err => {
     if (err.code === 'EADDRINUSE') {
         console.error(`Port ${PORT} already in use — kill it with:  lsof -ti:${PORT} | xargs kill`)
     } else if (err.code === 'EACCES') {
-        console.error(`Port ${PORT} requires elevated privileges — try:  sudo pnpm start:local`)
+        console.error(`Port ${PORT} needs elevated privileges. Either run on another port (PORT=8080 pnpm start)`)
+        console.error('or allow it once:  sudo sysctl net.ipv4.ip_unprivileged_port_start=80   (Linux)')
     } else {
         console.error('Server error:', err.message)
     }
     process.exit(1)
 })
 
-// Kill any leftover dns-sd registrations from previous runs before starting.
-const _cleanup = spawn('pkill', ['-f', 'dns-sd.*Dart Scorer'], { stdio: 'ignore' })
-_cleanup.on('close', () => {
-    server.listen(PORT, '0.0.0.0', () => {
-        const lanIp = getLanIp()
-        const fqdn  = `${HOSTNAME}.local`
+server.listen(PORT, '0.0.0.0', () => {
+    const lanIp = getLanIp()
+    const fqdn  = `${HOSTNAME}.local`
+    const portSuffix = PORT === 80 ? '' : `:${PORT}`
 
-        console.log(`\nProxy  :${PORT}  →  ${UPSTREAM}`)
+    console.log(`\nProxy  :${PORT}  →  ${UPSTREAM}`)
 
-        if (!lanIp) {
-            console.warn('No LAN IP found — mDNS registration skipped.')
-            console.log(`Local access only: http://localhost:${PORT}\n`)
-            return
-        }
+    if (!lanIp) {
+        console.warn('No LAN IP found — mDNS registration skipped.')
+        console.log(`Local access only: http://localhost:${PORT}\n`)
+        return
+    }
 
-        registerMdns({ ip: lanIp, port: PORT, fqdn })
+    registerMdns({ ip: lanIp, hostname: HOSTNAME })
 
-        const portSuffix = PORT === 80 ? '' : `:${PORT}`
-        console.log(`\n  ✓  http://${fqdn}${portSuffix}`)
-        console.log(`     accessible from every device on this network\n`)
-    })
+    console.log(`\n  ✓  http://${fqdn}${portSuffix}`)
+    console.log(`     or by IP: http://${lanIp}${portSuffix}`)
+    console.log('     (Android often cannot resolve .local names: use the IP, or a router DNS entry)\n')
 })
 
-// ── mDNS registration (macOS dns-sd) ─────────────────────────────────────────
+// ── mDNS (pure JS, same on macOS, Linux and Windows) ─────────────────────────
 
-function registerMdns({ ip, port, fqdn }) {
-    // dns-sd -P registers both:
-    //   • an _http._tcp service  (shows up in Bonjour browsers)
-    //   • an A record for <fqdn> pointing to <ip>  (makes the hostname resolvable)
-    // The process must stay alive for the registration to persist.
-    const child = spawn(
-        'dns-sd',
-        ['-P', 'Dart Scorer', '_http._tcp', 'local', String(port), fqdn, ip, ''],
-        { stdio: ['ignore', 'pipe', 'pipe'] }
-    )
-
-    child.stdout.on('data', d => process.stdout.write(d))
-    child.stderr.on('data', d => process.stderr.write(d))
-
-    child.on('error', err => {
-        if (err.code === 'ENOENT') {
-            console.warn('dns-sd not found — mDNS skipped (macOS only)')
-        } else {
-            console.error('mDNS error:', err.message)
-        }
-    })
-
-    child.on('exit', code => {
-        if (code !== null && code !== 0) {
-            console.error(`dns-sd exited (code ${code}) — hostname may be unresolvable`)
+// Answers A queries for <hostname>.local with the LAN address only (a library that
+// advertises every interface would also hand out Docker bridge addresses).
+function registerMdns({ ip, hostname }) {
+    const fqdn = `${hostname}.local`
+    const responder = mdns()
+    responder.on('query', q => {
+        if (q.questions.some(x => (x.type === 'A' || x.type === 'ANY') && x.name.toLowerCase() === fqdn)) {
+            responder.respond({ answers: [{ name: fqdn, type: 'A', ttl: 120, data: ip }] })
         }
     })
 
     const stop = () => {
-        child.kill()
+        responder.destroy()
         server.close()
         process.exit(0)
     }

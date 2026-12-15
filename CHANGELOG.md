@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Changed
+- **Design system** — the UI now uses the T-Rext design system: design tokens (`src/tokens.css`), Plus Jakarta Sans, brand green accent, light and dark themes. Tailwind colors map to the tokens; the old light-mode override rules are gone. New "S" favicon.
+
+### Fixed
+- **`darts.local` on Linux and Windows** — the proxy no longer shells out to macOS-only `dns-sd`; it answers mDNS itself (`multicast-dns`) with the LAN address only. Removed the unused `register-mdns.js`.
+- **Backend startup** — `main.ts` no longer imports the undeclared `express` package (crashed under pnpm); uses Nest's `useBodyParser`.
+
+### Added
+- `CLAUDE.md` / `AGENTS.md` agent instructions and `.claude/agents` (test-runner, docs-writer).
+
+---
+
 ## [1.2.0] – 2026-10-08
 
 ### Added
