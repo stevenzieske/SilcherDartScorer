@@ -43,10 +43,10 @@ interface PlayerStatsResponse {
 
 function StatCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
     return (
-        <div className="bg-gray-900 border border-gray-800 rounded-2xl p-4 text-center">
+        <div className="bg-surface border border-line rounded-2xl p-4 text-center">
             <p className="text-2xl font-bold tabular-nums">{value}</p>
-            {sub && <p className="text-xs text-gray-500 mt-0.5">{sub}</p>}
-            <p className="text-xs text-gray-500 mt-1 uppercase tracking-wider">{label}</p>
+            {sub && <p className="text-xs text-muted mt-0.5">{sub}</p>}
+            <p className="text-xs text-muted mt-1 uppercase tracking-wider">{label}</p>
         </div>
     )
 }
@@ -72,8 +72,8 @@ export default function PlayerStatsPage() {
 
     if (error) {
         return (
-            <div className="min-h-screen bg-gray-950 text-white flex items-center justify-center flex-col gap-3">
-                <p className="text-gray-400">Could not load player stats</p>
+            <div className="min-h-screen bg-bg text-fg flex items-center justify-center flex-col gap-3">
+                <p className="text-muted">Could not load player stats</p>
                 <BackButton label="Back" />
             </div>
         )
@@ -81,8 +81,8 @@ export default function PlayerStatsPage() {
 
     if (!data) {
         return (
-            <div className="min-h-screen bg-gray-950 text-white flex items-center justify-center">
-                <p className="text-gray-500">Loading…</p>
+            <div className="min-h-screen bg-bg text-fg flex items-center justify-center">
+                <p className="text-muted">Loading…</p>
             </div>
         )
     }
@@ -90,7 +90,7 @@ export default function PlayerStatsPage() {
     const { player, stats, tournamentHistory } = data
 
     return (
-        <div className="min-h-screen bg-gray-950 text-white">
+        <div className="min-h-screen bg-bg text-fg">
             <div className="max-w-lg mx-auto px-4 pb-6"
                 style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
                 <div className="mb-6"><BackButton label="Back" /></div>
@@ -100,7 +100,7 @@ export default function PlayerStatsPage() {
                     <div className="w-14 h-14 rounded-full shrink-0" style={{ background: player.avatarColor }} />
                     <div>
                         <h1 className="text-2xl font-bold">{player.name}</h1>
-                        {player.nickname && <p className="text-gray-500 text-sm">{player.nickname}</p>}
+                        {player.nickname && <p className="text-muted text-sm">{player.nickname}</p>}
                     </div>
                 </div>
 
@@ -125,25 +125,25 @@ export default function PlayerStatsPage() {
                 </div>
 
                 {/* Match history */}
-                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3">Match History</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-3">Match History</p>
                 {tournamentHistory.length === 0 ? (
-                    <p className="text-gray-600 text-sm">No completed matches</p>
+                    <p className="text-faint text-sm">No completed matches</p>
                 ) : (
                     <div className="flex flex-col gap-2">
                         {tournamentHistory.map(t => (
-                            <div key={t.tournamentId} className="bg-gray-900 border border-gray-800 rounded-2xl px-4 py-3">
+                            <div key={t.tournamentId} className="bg-surface border border-line rounded-2xl px-4 py-3">
                                 <div className="flex items-start justify-between gap-2 mb-2">
                                     <div className="flex items-center gap-2 min-w-0">
                                         <p className="font-semibold text-sm truncate">{t.tournamentName}</p>
                                         {t.isQuickMatch && (
-                                            <span className="text-xs text-blue-400 bg-blue-950/50 border border-blue-900/50 px-1.5 py-0.5 rounded-full shrink-0">Quick</span>
+                                            <span className="text-xs text-info bg-info/50 border border-info/50 px-1.5 py-0.5 rounded-full shrink-0">Quick</span>
                                         )}
                                     </div>
                                     {!t.isQuickMatch && t.placement && (
-                                        <span className="text-xs font-bold text-yellow-400 shrink-0">{placement(t.placement)}</span>
+                                        <span className="text-xs font-bold text-warning-text shrink-0">{placement(t.placement)}</span>
                                     )}
                                 </div>
-                                <div className="flex gap-4 text-xs text-gray-500">
+                                <div className="flex gap-4 text-xs text-muted">
                                     <span>{t.matchesWon}/{t.matchesPlayed} matches</span>
                                     <span>{t.legsWon} legs</span>
                                     <span>avg {t.average}</span>

@@ -16,16 +16,16 @@ function ConfirmModal({ title, message, confirmLabel, onConfirm, onCancel }: {
 }) {
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 animate-fade-in">
-            <div className="bg-gray-900 border border-gray-700 rounded-2xl p-6 w-full max-w-sm animate-scale-in">
+            <div className="bg-surface border border-line-strong rounded-2xl p-6 w-full max-w-sm animate-scale-in">
                 <h2 className="text-lg font-bold mb-2">{title}</h2>
-                <p className="text-gray-400 text-sm mb-6">{message}</p>
+                <p className="text-muted text-sm mb-6">{message}</p>
                 <div className="flex gap-3">
                     <button onClick={onCancel}
-                        className="flex-1 bg-gray-800 hover:bg-gray-700 text-white font-semibold text-sm py-2.5 rounded-xl transition-colors">
+                        className="flex-1 bg-surface-2 hover:bg-hover text-fg font-semibold text-sm py-2.5 rounded-xl transition-colors">
                         Cancel
                     </button>
                     <button onClick={onConfirm}
-                        className="flex-1 bg-red-600 hover:bg-red-500 text-white font-semibold text-sm py-2.5 rounded-xl transition-colors">
+                        className="flex-1 bg-danger hover:bg-danger text-accent-fg font-semibold text-sm py-2.5 rounded-xl transition-colors">
                         {confirmLabel}
                     </button>
                 </div>
@@ -40,12 +40,12 @@ function statusBadge(m: Match) {
         const score = winner === 0
             ? `${m.legsWon[0]}–${m.legsWon[1]}`
             : `${m.legsWon[1]}–${m.legsWon[0]}`
-        return <span className="text-xs text-gray-500 tabular-nums">{score}</span>
+        return <span className="text-xs text-muted tabular-nums">{score}</span>
     }
     if (m.status === MatchStatus.Active) {
         return (
-            <span className="flex items-center gap-1 text-xs text-green-400 font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-green-400 inline-block" />
+            <span className="flex items-center gap-1 text-xs text-success font-medium">
+                <span className="w-1.5 h-1.5 rounded-full bg-success inline-block" />
                 Live
             </span>
         )
@@ -153,8 +153,8 @@ export default function TournamentManage() {
 
     if (!activeTournament) {
         return (
-            <div className="min-h-screen bg-gray-950 text-white flex items-center justify-center">
-                <p className="text-gray-500">Loading…</p>
+            <div className="min-h-screen bg-bg text-fg flex items-center justify-center">
+                <p className="text-muted">Loading…</p>
             </div>
         )
     }
@@ -162,7 +162,7 @@ export default function TournamentManage() {
     const t = activeTournament
 
     return (
-        <div className="min-h-screen bg-gray-950 text-white">
+        <div className="min-h-screen bg-bg text-fg">
             <div className="max-w-2xl mx-auto px-4 pb-6"
                 style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
                 <div className="mb-6">
@@ -173,33 +173,33 @@ export default function TournamentManage() {
                     <div className="min-w-0">
                         <h1 className="text-2xl font-bold truncate">{t.name}</h1>
                         <span className={`text-xs font-semibold uppercase tracking-wider mt-1 inline-block ${
-                            t.status === 'active' ? 'text-green-400' : 'text-gray-500'
+                            t.status === 'active' ? 'text-success' : 'text-muted'
                         }`}>{t.status}</span>
                     </div>
                     {t.status === TournamentStatus.Draft && (
                         <button onClick={startTournament} disabled={loading}
-                            className="shrink-0 bg-white hover:bg-gray-200 disabled:opacity-50 text-gray-950 px-5 py-2.5 rounded-xl font-semibold text-sm transition-colors">
+                            className="shrink-0 bg-accent hover:bg-accent-dark disabled:opacity-50 text-accent-fg px-5 py-2.5 rounded-xl font-semibold text-sm transition-colors">
                             {loading ? 'Starting…' : 'Start Tournament'}
                         </button>
                     )}
                     {t.status === TournamentStatus.Active && (
                         <button onClick={() => setConfirmComplete(true)} disabled={loading}
-                            className="shrink-0 bg-gray-800 hover:bg-red-950 hover:text-red-400 disabled:opacity-50 text-gray-400 border border-gray-700 px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors">
+                            className="shrink-0 bg-surface-2 hover:bg-danger-soft hover:text-danger disabled:opacity-50 text-muted border border-line-strong px-4 py-2.5 rounded-xl font-semibold text-sm transition-colors">
                             Complete
                         </button>
                     )}
                 </div>
 
-                {error && <p className="text-red-400 text-sm mb-4">{error}</p>}
+                {error && <p className="text-danger text-sm mb-4">{error}</p>}
 
                 {/* Standings */}
                 {t.standings.length > 0 && (
                     <div className="mb-6">
-                        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3">Standings</p>
-                        <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-3">Standings</p>
+                        <div className="bg-surface border border-line rounded-2xl overflow-hidden">
                             <table className="w-full text-sm">
                                 <thead>
-                                    <tr className="text-gray-500 text-xs border-b border-gray-800">
+                                    <tr className="text-muted text-xs border-b border-line">
                                         <th className="text-left px-4 py-3">#</th>
                                         <th className="text-left px-4 py-3">Player</th>
                                         <th className="text-center px-3 py-3">P</th>
@@ -217,18 +217,18 @@ export default function TournamentManage() {
                                                 rows.push(
                                                     <tr key="cutoff">
                                                         <td colSpan={6} className="p-0">
-                                                            <div className="h-px bg-red-600" />
+                                                            <div className="h-px bg-danger" />
                                                         </td>
                                                     </tr>
                                                 )
                                             }
                                             rows.push(
-                                                <tr key={s.playerId} className={i > 0 && i !== cutoff ? 'border-t border-gray-800' : ''}>
-                                                    <td className="px-4 py-3 text-gray-500">{i + 1}</td>
+                                                <tr key={s.playerId} className={i > 0 && i !== cutoff ? 'border-t border-line' : ''}>
+                                                    <td className="px-4 py-3 text-muted">{i + 1}</td>
                                                     <td className="px-4 py-3 font-medium">{getName(s.playerId)}</td>
-                                                    <td className="px-3 py-3 text-center text-gray-400">{s.played}</td>
-                                                    <td className="px-3 py-3 text-center text-green-400">{s.won}</td>
-                                                    <td className="px-3 py-3 text-center text-red-400">{s.lost}</td>
+                                                    <td className="px-3 py-3 text-center text-muted">{s.played}</td>
+                                                    <td className="px-3 py-3 text-center text-success">{s.won}</td>
+                                                    <td className="px-3 py-3 text-center text-danger">{s.lost}</td>
                                                     <td className="px-3 py-3 text-center font-bold">{s.points}</td>
                                                 </tr>
                                             )
@@ -252,10 +252,10 @@ export default function TournamentManage() {
                     return (
                         <div>
                             <div className="flex items-center justify-between mb-3">
-                                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">League Matches</p>
+                                <p className="text-xs font-semibold uppercase tracking-wider text-muted">League Matches</p>
                                 {leagueComplete && isLeaguePhase && t.status === TournamentStatus.Active && (
                                     <button onClick={() => { setKoLegsInput(String(t.rules.knockoutLegsToWin)); setConfirmAdvance(true) }} disabled={loading}
-                                        className="text-xs bg-yellow-500 hover:bg-yellow-400 disabled:opacity-50 text-gray-950 font-bold px-3 py-1.5 rounded-lg transition-colors">
+                                        className="text-xs bg-warning hover:bg-warning disabled:opacity-50 text-accent-fg font-bold px-3 py-1.5 rounded-lg transition-colors">
                                         Advance to Knockout →
                                     </button>
                                 )}
@@ -266,7 +266,7 @@ export default function TournamentManage() {
                                     const isBusy = busy === sm.matchId
                                     return (
                                         <div key={sm.matchId}
-                                            className="bg-gray-900 border border-gray-800 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+                                            className="bg-surface border border-line rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
                                             <div className="min-w-0 flex-1">
                                                 <p className="font-medium text-sm truncate">
                                                     {match
@@ -281,7 +281,7 @@ export default function TournamentManage() {
                                                     <button
                                                         onClick={() => setConfirmStart(match)}
                                                         disabled={isBusy}
-                                                        className="text-xs bg-white hover:bg-gray-200 disabled:opacity-50 text-gray-950 font-semibold px-3 py-1.5 rounded-lg transition-colors">
+                                                        className="text-xs bg-accent hover:bg-accent-dark disabled:opacity-50 text-accent-fg font-semibold px-3 py-1.5 rounded-lg transition-colors">
                                                         {isBusy ? '…' : 'Start'}
                                                     </button>
                                                 )}
@@ -289,14 +289,14 @@ export default function TournamentManage() {
                                                     <button
                                                         onClick={() => setConfirmReset(match)}
                                                         disabled={isBusy}
-                                                        className="text-xs bg-gray-800 hover:bg-red-950 hover:text-red-400 disabled:opacity-50 text-gray-400 border border-gray-700 px-3 py-1.5 rounded-lg transition-colors">
+                                                        className="text-xs bg-surface-2 hover:bg-danger-soft hover:text-danger disabled:opacity-50 text-muted border border-line-strong px-3 py-1.5 rounded-lg transition-colors">
                                                         {isBusy ? '…' : 'Reset'}
                                                     </button>
                                                 )}
                                                 {match && (
                                                     <button
                                                         onClick={() => navigate(`/judge/matches/${sm.matchId}`)}
-                                                        className="text-xs bg-gray-800 hover:bg-gray-700 border border-gray-700 px-3 py-1.5 rounded-lg transition-colors">
+                                                        className="text-xs bg-surface-2 hover:bg-hover border border-line-strong px-3 py-1.5 rounded-lg transition-colors">
                                                         View
                                                     </button>
                                                 )}
@@ -320,7 +320,7 @@ export default function TournamentManage() {
                                     <div key={rn}>
                                         {rounds.map(round => (
                                             <div key={`${rn}-${round.bracketSide}`} className="mb-4">
-                                                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">
+                                                <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-2">
                                                     {round.roundName}
                                                 </p>
                                                 <div className="flex flex-col gap-2">
@@ -335,18 +335,18 @@ export default function TournamentManage() {
                                                             : getName(slot.player2 as string)
                                                         return (
                                                             <div key={slot.slotIndex}
-                                                                className="bg-gray-900 border border-gray-800 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+                                                                className="bg-surface border border-line rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
                                                                 <div className="min-w-0 flex-1">
                                                                     <p className={`font-medium text-sm truncate ${
-                                                                        slot.player1 === 'TBD' ? 'text-gray-600' : ''
+                                                                        slot.player1 === 'TBD' ? 'text-faint' : ''
                                                                     }`}>
-                                                                        <span className={slot.winnerId === slot.player1 ? 'text-yellow-400' : ''}>{p1Name}</span>
-                                                                        <span className="text-gray-600 mx-2">vs</span>
-                                                                        <span className={slot.winnerId === slot.player2 ? 'text-yellow-400' : ''}>{p2Name}</span>
+                                                                        <span className={slot.winnerId === slot.player1 ? 'text-warning-text' : ''}>{p1Name}</span>
+                                                                        <span className="text-faint mx-2">vs</span>
+                                                                        <span className={slot.winnerId === slot.player2 ? 'text-warning-text' : ''}>{p2Name}</span>
                                                                     </p>
                                                                     {match && <div className="mt-0.5">{statusBadge(match)}</div>}
                                                                     {slot.winnerId && !match && (
-                                                                        <p className="text-xs text-yellow-500 mt-0.5">
+                                                                        <p className="text-xs text-warning-text mt-0.5">
                                                                             Winner: {getName(slot.winnerId)}
                                                                         </p>
                                                                     )}
@@ -356,7 +356,7 @@ export default function TournamentManage() {
                                                                         <button
                                                                             onClick={() => setConfirmStart(match)}
                                                                             disabled={isBusy}
-                                                                            className="text-xs bg-white hover:bg-gray-200 disabled:opacity-50 text-gray-950 font-semibold px-3 py-1.5 rounded-lg transition-colors">
+                                                                            className="text-xs bg-accent hover:bg-accent-dark disabled:opacity-50 text-accent-fg font-semibold px-3 py-1.5 rounded-lg transition-colors">
                                                                             {isBusy ? '…' : 'Start'}
                                                                         </button>
                                                                     )}
@@ -364,14 +364,14 @@ export default function TournamentManage() {
                                                                         <button
                                                                             onClick={() => setConfirmReset(match)}
                                                                             disabled={isBusy}
-                                                                            className="text-xs bg-gray-800 hover:bg-red-950 hover:text-red-400 disabled:opacity-50 text-gray-400 border border-gray-700 px-3 py-1.5 rounded-lg transition-colors">
+                                                                            className="text-xs bg-surface-2 hover:bg-danger-soft hover:text-danger disabled:opacity-50 text-muted border border-line-strong px-3 py-1.5 rounded-lg transition-colors">
                                                                             {isBusy ? '…' : 'Reset'}
                                                                         </button>
                                                                     )}
                                                                     {match && (
                                                                         <button
                                                                             onClick={() => navigate(`/judge/matches/${slot.matchId!}`)}
-                                                                            className="text-xs bg-gray-800 hover:bg-gray-700 border border-gray-700 px-3 py-1.5 rounded-lg transition-colors">
+                                                                            className="text-xs bg-surface-2 hover:bg-hover border border-line-strong px-3 py-1.5 rounded-lg transition-colors">
                                                                             View
                                                                         </button>
                                                                     )}
@@ -393,21 +393,21 @@ export default function TournamentManage() {
         {/* Who throws first? */}
         {confirmStart && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 animate-fade-in">
-                <div className="bg-gray-900 border border-gray-700 rounded-2xl p-6 w-full max-w-sm animate-scale-in">
+                <div className="bg-surface border border-line-strong rounded-2xl p-6 w-full max-w-sm animate-scale-in">
                     <h2 className="text-lg font-bold mb-1">Who throws first?</h2>
-                    <p className="text-gray-500 text-sm mb-5">
+                    <p className="text-muted text-sm mb-5">
                         {confirmStart.players.map(pid => getName(pid)).join(' vs ')}
                     </p>
                     <div className="flex flex-col gap-3">
                         {confirmStart.players.map((pid, i) => (
                             <button key={pid}
                                 onClick={() => startMatch(confirmStart, i as 0 | 1)}
-                                className="bg-gray-800 hover:bg-white hover:text-gray-950 border border-gray-700 hover:border-white rounded-xl py-4 font-semibold transition-colors">
+                                className="bg-surface-2 hover:bg-accent hover:text-accent-fg border border-line-strong hover:border-accent rounded-xl py-4 font-semibold transition-colors">
                                 {getName(pid)}
                             </button>
                         ))}
                         <button onClick={() => setConfirmStart(null)}
-                            className="text-gray-600 hover:text-white text-sm py-2 transition-colors">
+                            className="text-faint hover:text-fg text-sm py-2 transition-colors">
                             Cancel
                         </button>
                     </div>
@@ -427,13 +427,13 @@ export default function TournamentManage() {
 
         {confirmAdvance && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 animate-fade-in">
-                <div className="bg-gray-900 border border-gray-700 rounded-2xl p-6 w-full max-w-sm flex flex-col gap-4 animate-scale-in">
+                <div className="bg-surface border border-line-strong rounded-2xl p-6 w-full max-w-sm flex flex-col gap-4 animate-scale-in">
                     <div>
                         <h2 className="text-lg font-bold mb-1">Advance to Knockout?</h2>
-                        <p className="text-gray-400 text-sm">The top {t.rules.knockoutSize} players will advance. This cannot be undone.</p>
+                        <p className="text-muted text-sm">The top {t.rules.knockoutSize} players will advance. This cannot be undone.</p>
                     </div>
                     <label className="flex flex-col gap-1.5">
-                        <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">Legs to win (knockout)</span>
+                        <span className="text-xs font-semibold uppercase tracking-wider text-muted">Legs to win (knockout)</span>
                         <input
                             type="number"
                             inputMode="numeric"
@@ -441,16 +441,16 @@ export default function TournamentManage() {
                             placeholder={String(t.rules.knockoutLegsToWin)}
                             value={koLegsInput}
                             onChange={e => setKoLegsInput(e.target.value)}
-                            className="bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 outline-none focus:border-gray-500 transition-colors"
+                            className="bg-surface-2 border border-line-strong rounded-xl px-4 py-3 text-fg placeholder-gray-500 outline-none focus:border-line-strong transition-colors"
                         />
                     </label>
                     <div className="flex gap-3">
                         <button onClick={() => setConfirmAdvance(false)}
-                            className="flex-1 bg-gray-800 hover:bg-gray-700 text-white font-semibold text-sm py-2.5 rounded-xl transition-colors">
+                            className="flex-1 bg-surface-2 hover:bg-hover text-fg font-semibold text-sm py-2.5 rounded-xl transition-colors">
                             Cancel
                         </button>
                         <button onClick={advanceToKnockout}
-                            className="flex-1 bg-yellow-500 hover:bg-yellow-400 text-gray-950 font-semibold text-sm py-2.5 rounded-xl transition-colors">
+                            className="flex-1 bg-warning hover:bg-warning text-accent-fg font-semibold text-sm py-2.5 rounded-xl transition-colors">
                             Advance
                         </button>
                     </div>

@@ -97,7 +97,7 @@ export default function PlayerList() {
     }
 
     return (
-        <div className="min-h-screen bg-gray-950 text-white">
+        <div className="min-h-screen bg-bg text-fg">
             <div className="max-w-lg mx-auto px-4 pb-6"
                 style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
                 <div className="mb-6">
@@ -107,40 +107,40 @@ export default function PlayerList() {
                 <h1 className="text-2xl font-bold mb-5">Players</h1>
 
                 {/* Add player form */}
-                <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5 mb-5 flex flex-col gap-3">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Add Player</p>
+                <div className="bg-surface border border-line rounded-2xl p-5 mb-5 flex flex-col gap-3">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted">Add Player</p>
                     <input
                         value={name}
                         onChange={e => setName(e.target.value)}
                         onKeyDown={e => e.key === 'Enter' && createPlayer()}
                         placeholder="Name *"
-                        className="bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 outline-none focus:border-gray-500 transition-colors w-full"
+                        className="bg-surface-2 border border-line-strong rounded-xl px-4 py-3 text-fg placeholder-gray-500 outline-none focus:border-line-strong transition-colors w-full"
                     />
                     <input
                         value={nickname}
                         onChange={e => setNickname(e.target.value)}
                         onKeyDown={e => e.key === 'Enter' && createPlayer()}
                         placeholder="Nickname (optional)"
-                        className="bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 outline-none focus:border-gray-500 transition-colors w-full"
+                        className="bg-surface-2 border border-line-strong rounded-xl px-4 py-3 text-fg placeholder-gray-500 outline-none focus:border-line-strong transition-colors w-full"
                     />
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl shrink-0 border border-gray-700"
+                        <div className="w-10 h-10 rounded-xl shrink-0 border border-line-strong"
                             style={{ background: validColor ?? '#374151' }} />
                         <input
                             value={hexInput}
                             onChange={e => setHexInput(e.target.value)}
                             placeholder="#rrggbb"
                             maxLength={7}
-                            className="bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 outline-none focus:border-gray-500 font-mono flex-1 min-w-0 transition-colors"
+                            className="bg-surface-2 border border-line-strong rounded-xl px-4 py-3 text-fg placeholder-gray-500 outline-none focus:border-line-strong font-mono flex-1 min-w-0 transition-colors"
                         />
                         <button onClick={() => setHexInput(randomHex())}
-                            className="text-sm text-gray-500 hover:text-white transition-colors shrink-0 px-1">
+                            className="text-sm text-muted hover:text-fg transition-colors shrink-0 px-1">
                             Random
                         </button>
                     </div>
-                    {createError && <p className="text-red-400 text-sm">{createError}</p>}
+                    {createError && <p className="text-danger text-sm">{createError}</p>}
                     <button onClick={createPlayer} disabled={createLoading}
-                        className="bg-white hover:bg-gray-200 disabled:opacity-50 text-gray-950 py-3 rounded-xl font-semibold transition-colors w-full">
+                        className="bg-accent hover:bg-accent-dark disabled:opacity-50 text-accent-fg py-3 rounded-xl font-semibold transition-colors w-full">
                         {createLoading ? 'Adding…' : 'Add Player'}
                     </button>
                 </div>
@@ -148,26 +148,26 @@ export default function PlayerList() {
                 {/* Player list */}
                 <div className="flex flex-col gap-2">
                     {players.length === 0 && (
-                        <p className="text-gray-500 text-sm text-center py-4">No players yet</p>
+                        <p className="text-muted text-sm text-center py-4">No players yet</p>
                     )}
                     {[...players].sort((a, b) => a.name.localeCompare(b.name)).map(p => (
-                        <div key={p._id} className="bg-gray-900 border border-gray-800 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+                        <div key={p._id} className="bg-surface border border-line rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
                             <div className="flex items-center gap-3 min-w-0">
                                 <div className="w-8 h-8 rounded-full shrink-0" style={{ background: p.avatarColor }} />
                                 <div className="min-w-0">
                                     <p className="font-medium truncate">{p.name}</p>
-                                    {p.nickname && <p className="text-xs text-gray-500 truncate">{p.nickname}</p>}
+                                    {p.nickname && <p className="text-xs text-muted truncate">{p.nickname}</p>}
                                 </div>
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
                                 <button
                                     onClick={() => openEdit(p)}
-                                    className="text-gray-500 hover:text-white text-sm px-2 py-1 transition-colors">
+                                    className="text-muted hover:text-fg text-sm px-2 py-1 transition-colors">
                                     Edit
                                 </button>
                                 <button
                                     onClick={() => deletePlayer(p._id)}
-                                    className="text-gray-600 hover:text-red-400 text-sm px-2 py-1 transition-colors">
+                                    className="text-faint hover:text-danger text-sm px-2 py-1 transition-colors">
                                     Delete
                                 </button>
                             </div>
@@ -179,48 +179,48 @@ export default function PlayerList() {
             {/* Edit modal */}
             {editingPlayer && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 animate-fade-in">
-                    <div className="bg-gray-900 border border-gray-700 rounded-2xl p-6 w-full max-w-sm flex flex-col gap-3 animate-scale-in">
+                    <div className="bg-surface border border-line-strong rounded-2xl p-6 w-full max-w-sm flex flex-col gap-3 animate-scale-in">
                         <h2 className="text-lg font-bold">Edit Player</h2>
                         <input
                             value={editName}
                             onChange={e => setEditName(e.target.value)}
                             onKeyDown={e => e.key === 'Enter' && saveEdit()}
                             placeholder="Name *"
-                            className="bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 outline-none focus:border-gray-500 transition-colors w-full"
+                            className="bg-surface-2 border border-line-strong rounded-xl px-4 py-3 text-fg placeholder-gray-500 outline-none focus:border-line-strong transition-colors w-full"
                         />
                         <input
                             value={editNickname}
                             onChange={e => setEditNickname(e.target.value)}
                             onKeyDown={e => e.key === 'Enter' && saveEdit()}
                             placeholder="Nickname (optional)"
-                            className="bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 outline-none focus:border-gray-500 transition-colors w-full"
+                            className="bg-surface-2 border border-line-strong rounded-xl px-4 py-3 text-fg placeholder-gray-500 outline-none focus:border-line-strong transition-colors w-full"
                         />
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl shrink-0 border border-gray-700"
+                            <div className="w-10 h-10 rounded-xl shrink-0 border border-line-strong"
                                 style={{ background: validEditColor ?? '#374151' }} />
                             <input
                                 value={editHex}
                                 onChange={e => setEditHex(e.target.value)}
                                 placeholder="#rrggbb"
                                 maxLength={7}
-                                className="bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 outline-none focus:border-gray-500 font-mono flex-1 min-w-0 transition-colors"
+                                className="bg-surface-2 border border-line-strong rounded-xl px-4 py-3 text-fg placeholder-gray-500 outline-none focus:border-line-strong font-mono flex-1 min-w-0 transition-colors"
                             />
                             <button onClick={() => setEditHex(randomHex())}
-                                className="text-sm text-gray-500 hover:text-white transition-colors shrink-0 px-1">
+                                className="text-sm text-muted hover:text-fg transition-colors shrink-0 px-1">
                                 Random
                             </button>
                         </div>
-                        {editError && <p className="text-red-400 text-sm">{editError}</p>}
+                        {editError && <p className="text-danger text-sm">{editError}</p>}
                         <div className="flex gap-3 mt-1">
                             <button
                                 onClick={() => setEditingPlayer(null)}
-                                className="flex-1 bg-gray-800 hover:bg-gray-700 text-white font-semibold py-2.5 rounded-xl transition-colors">
+                                className="flex-1 bg-surface-2 hover:bg-hover text-fg font-semibold py-2.5 rounded-xl transition-colors">
                                 Cancel
                             </button>
                             <button
                                 onClick={saveEdit}
                                 disabled={editLoading}
-                                className="flex-1 bg-white hover:bg-gray-200 disabled:opacity-50 text-gray-950 font-semibold py-2.5 rounded-xl transition-colors">
+                                className="flex-1 bg-accent hover:bg-accent-dark disabled:opacity-50 text-accent-fg font-semibold py-2.5 rounded-xl transition-colors">
                                 {editLoading ? 'Saving…' : 'Save'}
                             </button>
                         </div>

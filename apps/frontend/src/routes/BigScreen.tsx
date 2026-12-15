@@ -89,21 +89,21 @@ export default function BigScreen() {
     const standings = activeTournament?.standings ?? []
 
     return (
-        <div className="min-h-screen bg-gray-950 text-white flex flex-col">
+        <div className="min-h-screen bg-bg text-fg flex flex-col">
             {/* Header */}
-            <div className="flex items-center justify-between px-4 py-3 md:px-8 md:py-4 bg-gray-900 border-b border-gray-800">
+            <div className="flex items-center justify-between px-4 py-3 md:px-8 md:py-4 bg-surface border-b border-line">
                 <div className="min-w-0">
                     <h1 className="text-xl md:text-3xl font-bold tracking-tight truncate">Silcher Dart Scorer</h1>
                     {activeTournament && (
-                        <p className="text-gray-400 text-xs md:text-sm mt-0.5 truncate">{activeTournament.name}</p>
+                        <p className="text-muted text-xs md:text-sm mt-0.5 truncate">{activeTournament.name}</p>
                     )}
                 </div>
                 <div className="flex items-center gap-3 ml-4 shrink-0">
                     <div className="text-right hidden sm:block">
-                        <p className="text-xs text-gray-400 mb-0.5">Scan to join</p>
-                        <p className="text-xs font-mono text-gray-500 max-w-[180px] truncate">{networkUrl}</p>
+                        <p className="text-xs text-muted mb-0.5">Scan to join</p>
+                        <p className="text-xs font-mono text-muted max-w-[180px] truncate">{networkUrl}</p>
                     </div>
-                    <div className="bg-white p-1.5 rounded-lg">
+                    <div className="bg-accent p-1.5 rounded-lg">
                         <QRCode value={networkUrl} size={52} className="md:hidden" />
                         <QRCode value={networkUrl} size={72} className="hidden md:block" />
                     </div>
@@ -117,9 +117,9 @@ export default function BigScreen() {
                 <div className="flex-1 p-4 md:p-6 order-1 lg:order-2">
                     {liveMatches.length > 0 && (
                         <div className="mb-6">
-                            <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+                            <h2 className="text-xs font-semibold text-muted uppercase tracking-wider mb-3 flex items-center gap-2">
                                 Live
-                                <span className="inline-block w-1.5 h-1.5 bg-green-400 rounded-full" />
+                                <span className="inline-block w-1.5 h-1.5 bg-success rounded-full" />
                             </h2>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 {liveMatches.map(m => {
@@ -139,10 +139,10 @@ export default function BigScreen() {
                                     const checkout = buildCheckoutDisplay(turnStartRem, thrown, currentRem, state?.rules.doubleOut ?? true)
 
                                     return (
-                                        <div key={m._id} className="bg-gray-900 rounded-2xl border border-gray-800 overflow-hidden">
+                                        <div key={m._id} className="bg-surface rounded-2xl border border-line overflow-hidden">
                                             <div className="p-4 md:p-5">
                                                 {m.board && (
-                                                    <p className="text-xs text-gray-500 mb-2">Board {m.board}</p>
+                                                    <p className="text-xs text-muted mb-2">Board {m.board}</p>
                                                 )}
                                                 <div className="flex items-center justify-between gap-2">
                                                     {m.players.map((playerId, i) => {
@@ -151,11 +151,11 @@ export default function BigScreen() {
                                                         return (
                                                             <div key={playerId}
                                                                 className={`flex-1 text-center ${i === currentIdx ? 'opacity-100' : 'opacity-40'}`}>
-                                                                <p className="text-xs md:text-sm text-gray-300 truncate mb-1">{getName(playerId)}</p>
-                                                                <p className={`text-4xl md:text-5xl font-bold tabular-nums ${isBust ? 'text-red-400' : ''}`}>
+                                                                <p className="text-xs md:text-sm text-fg truncate mb-1">{getName(playerId)}</p>
+                                                                <p className={`text-4xl md:text-5xl font-bold tabular-nums ${isBust ? 'text-danger' : ''}`}>
                                                                     {score}
                                                                 </p>
-                                                                <p className="text-xs text-gray-500 mt-1">
+                                                                <p className="text-xs text-muted mt-1">
                                                                     {legsWon[i]} leg{legsWon[i] !== 1 ? 's' : ''}
                                                                 </p>
                                                             </div>
@@ -165,14 +165,14 @@ export default function BigScreen() {
                                             </div>
                                             {/* Checkout strip */}
                                             {checkout && (
-                                                <div className="px-4 py-2 bg-green-950 border-t border-green-900 flex items-center gap-2">
-                                                    <span className="text-xs font-semibold text-green-500 uppercase tracking-wider">Checkout</span>
+                                                <div className="px-4 py-2 bg-accent-soft border-t border-accent flex items-center gap-2">
+                                                    <span className="text-xs font-semibold text-success uppercase tracking-wider">Checkout</span>
                                                     <div className="flex gap-1.5">
                                                         {checkout.map((d, i) => (
                                                             <span key={i} className={`text-xs font-bold px-1.5 py-0.5 rounded ${
                                                                 d.done
-                                                                    ? 'text-green-700 bg-green-950 line-through'
-                                                                    : 'text-green-300 bg-green-900'
+                                                                    ? 'text-success bg-accent-soft line-through'
+                                                                    : 'text-success bg-accent-soft'
                                                             }`}>{d.notation}</span>
                                                         ))}
                                                     </div>
@@ -187,19 +187,19 @@ export default function BigScreen() {
 
                     {upcomingMatches.length > 0 && (
                         <div>
-                            <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Upcoming</h2>
+                            <h2 className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">Upcoming</h2>
                             <div className="flex flex-col gap-2">
                                 {upcomingMatches.map(m => (
-                                    <div key={m._id} className="bg-gray-900 border border-gray-800 rounded-2xl px-4 py-3 flex items-center justify-between">
+                                    <div key={m._id} className="bg-surface border border-line rounded-2xl px-4 py-3 flex items-center justify-between">
                                         <p className="font-medium text-sm">
                                             {m.players.map((id, i) => (
                                                 <span key={id}>
                                                     {getName(id)}
-                                                    {i === 0 && <span className="text-gray-600 mx-2">vs</span>}
+                                                    {i === 0 && <span className="text-faint mx-2">vs</span>}
                                                 </span>
                                             ))}
                                         </p>
-                                        {m.board && <span className="text-xs text-gray-500 shrink-0 ml-3">Board {m.board}</span>}
+                                        {m.board && <span className="text-xs text-muted shrink-0 ml-3">Board {m.board}</span>}
                                     </div>
                                 ))}
                             </div>
@@ -207,19 +207,19 @@ export default function BigScreen() {
                     )}
 
                     {liveMatches.length === 0 && upcomingMatches.length === 0 && (
-                        <p className="text-gray-600 text-sm">No matches yet</p>
+                        <p className="text-faint text-sm">No matches yet</p>
                     )}
                 </div>
 
                 {/* Standings */}
-                <div className="lg:w-72 xl:w-80 border-t border-gray-800 lg:border-t-0 lg:border-r p-4 md:p-6 order-2 lg:order-1">
-                    <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Standings</h2>
+                <div className="lg:w-72 xl:w-80 border-t border-line lg:border-t-0 lg:border-r p-4 md:p-6 order-2 lg:order-1">
+                    <h2 className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">Standings</h2>
                     {standings.length === 0 ? (
-                        <p className="text-gray-600 text-sm">No standings yet</p>
+                        <p className="text-faint text-sm">No standings yet</p>
                     ) : (
                         <table className="w-full text-sm">
                             <thead>
-                                <tr className="text-gray-500 text-xs">
+                                <tr className="text-muted text-xs">
                                     <th className="text-left pb-2">#</th>
                                     <th className="text-left pb-2">Player</th>
                                     <th className="text-center pb-2">P</th>
@@ -233,13 +233,13 @@ export default function BigScreen() {
                                 {standings.map((s, i) => {
                                     const ld = s.legDifference ?? 0
                                     return (
-                                        <tr key={s.playerId} className="border-t border-gray-800">
-                                            <td className="py-2 text-gray-500">{i + 1}</td>
+                                        <tr key={s.playerId} className="border-t border-line">
+                                            <td className="py-2 text-muted">{i + 1}</td>
                                             <td className="py-2 font-medium">{getName(s.playerId)}</td>
-                                            <td className="py-2 text-center text-gray-400">{s.played}</td>
-                                            <td className="py-2 text-center text-green-400">{s.won}</td>
-                                            <td className="py-2 text-center text-red-400">{s.lost}</td>
-                                            <td className={`py-2 text-center text-xs ${ld > 0 ? 'text-green-400' : ld < 0 ? 'text-red-400' : 'text-gray-500'}`}>
+                                            <td className="py-2 text-center text-muted">{s.played}</td>
+                                            <td className="py-2 text-center text-success">{s.won}</td>
+                                            <td className="py-2 text-center text-danger">{s.lost}</td>
+                                            <td className={`py-2 text-center text-xs ${ld > 0 ? 'text-success' : ld < 0 ? 'text-danger' : 'text-muted'}`}>
                                                 {ld > 0 ? `+${ld}` : ld}
                                             </td>
                                             <td className="py-2 text-center font-bold">{s.points}</td>

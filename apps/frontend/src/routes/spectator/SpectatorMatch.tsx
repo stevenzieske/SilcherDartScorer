@@ -74,8 +74,8 @@ export default function SpectatorMatch() {
 
     if (!match) {
         return (
-            <div className="h-[100dvh] bg-gray-950 text-white flex items-center justify-center">
-                <p className="text-gray-500">Loading…</p>
+            <div className="h-[100dvh] bg-bg text-fg flex items-center justify-center">
+                <p className="text-muted">Loading…</p>
             </div>
         )
     }
@@ -96,9 +96,9 @@ export default function SpectatorMatch() {
     const checkoutDisplay = buildCheckoutDisplay(turnStartRemaining, thrownNotations, currentRemaining, matchState?.rules.doubleOut ?? true)
 
     return (
-        <div className="h-[100dvh] overflow-hidden bg-gray-950 text-white flex flex-col">
+        <div className="h-[100dvh] overflow-hidden bg-bg text-fg flex flex-col">
             {/* Header */}
-            <div className="bg-gray-900 border-b border-gray-800 px-4 pb-4 shrink-0"
+            <div className="bg-surface border-b border-line px-4 pb-4 shrink-0"
                 style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }}>
                 <div className="mb-4">
                     <BackButton label="Tournament" />
@@ -110,23 +110,23 @@ export default function SpectatorMatch() {
                         const isBust = active && typeof score === 'number' && score < 0
                         return (
                             <div key={playerId} className={`flex-1 rounded-2xl p-3 text-center transition-all ${
-                                active ? 'bg-gray-800 ring-1 ring-gray-600' : 'opacity-30'
+                                active ? 'bg-surface-2 ring-1 ring-line-strong' : 'opacity-30'
                             }`}>
-                                <p className="text-sm text-gray-400 mb-1 truncate">{getName(playerId)}</p>
-                                <p key={score} className={`text-5xl font-bold tabular-nums animate-pop ${isBust ? 'text-red-400' : ''}`}>
+                                <p className="text-sm text-muted mb-1 truncate">{getName(playerId)}</p>
+                                <p key={score} className={`text-5xl font-bold tabular-nums animate-pop ${isBust ? 'text-danger' : ''}`}>
                                     {score}
                                 </p>
                                 <div className="flex justify-center gap-3 mt-1.5">
-                                    <p className="text-xs text-gray-500">{matchState?.legsWon[i] ?? 0}/{matchState?.rules.legsToWin ?? match?.ruleLegsToWin ?? '?'} legs</p>
-                                    <p className="text-xs text-gray-500">{dartCount(playerId, turns)} darts</p>
-                                    <p className="text-xs text-gray-500">avg {calcAverage(playerId, turns)}</p>
+                                    <p className="text-xs text-muted">{matchState?.legsWon[i] ?? 0}/{matchState?.rules.legsToWin ?? match?.ruleLegsToWin ?? '?'} legs</p>
+                                    <p className="text-xs text-muted">{dartCount(playerId, turns)} darts</p>
+                                    <p className="text-xs text-muted">avg {calcAverage(playerId, turns)}</p>
                                 </div>
                             </div>
                         )
                     })}
                 </div>
                 {leg && (
-                    <p className="text-center text-xs text-gray-500 mt-3">
+                    <p className="text-center text-xs text-muted mt-3">
                         {matchState?.status === 'match_complete'
                             ? `Leg ${leg.legNumber}`
                             : `Leg ${leg.legNumber} · ${getName(match.players[currentPlayerIndex])}'s turn`}
@@ -135,35 +135,35 @@ export default function SpectatorMatch() {
             </div>
 
             {/* Checkout hint */}
-            <div className={`px-4 py-2 border-b border-gray-800 flex items-center justify-center gap-2 min-h-[36px] shrink-0 ${
-                checkoutDisplay ? 'bg-green-950' : 'bg-gray-950'
+            <div className={`px-4 py-2 border-b border-line flex items-center justify-center gap-2 min-h-[36px] shrink-0 ${
+                checkoutDisplay ? 'bg-accent-soft' : 'bg-bg'
             }`}>
                 {checkoutDisplay ? (
                     <>
-                        <span className="text-xs font-semibold uppercase tracking-wider text-green-500">Checkout</span>
+                        <span className="text-xs font-semibold uppercase tracking-wider text-success">Checkout</span>
                         <div className="flex gap-1.5">
                             {checkoutDisplay.map((d, i) => (
                                 <span key={i} className={`text-sm font-bold px-2 py-0.5 rounded-lg ${
                                     d.done
-                                        ? 'text-green-700 bg-green-950 line-through'
-                                        : 'text-green-300 bg-green-900'
+                                        ? 'text-success bg-accent-soft line-through'
+                                        : 'text-success bg-accent-soft'
                                 }`}>{d.notation}</span>
                             ))}
                         </div>
                     </>
                 ) : (
-                    <span className="text-xs text-gray-700">—</span>
+                    <span className="text-xs text-faint">—</span>
                 )}
             </div>
 
             {/* Current 3 darts — only shown for live matches */}
             {matchState?.status !== 'match_complete' && (
-                <div className="flex justify-center gap-3 px-4 py-3 bg-gray-950 border-b border-gray-800 shrink-0">
+                <div className="flex justify-center gap-3 px-4 py-3 bg-bg border-b border-line shrink-0">
                     {[0, 1, 2].map(i => {
                         const dart = inProgress?.dartsThrown[i]
                         return (
                             <div key={i} className={`flex-1 max-w-[80px] h-14 rounded-xl flex items-center justify-center text-sm font-bold border ${
-                                dart ? 'bg-gray-800 border-gray-600 text-white' : 'bg-gray-900 border-gray-800 text-gray-600'
+                                dart ? 'bg-surface-2 border-line-strong text-fg' : 'bg-surface border-line text-faint'
                             }`}>
                                 {dart?.notation ?? '—'}
                             </div>
@@ -176,18 +176,18 @@ export default function SpectatorMatch() {
             <div className="flex-1 overflow-y-auto"
                 style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
                 {matchState?.winnerId && (
-                    <div className="py-5 text-center border-b border-gray-800 animate-slide-up">
-                        <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Winner</p>
+                    <div className="py-5 text-center border-b border-line animate-slide-up">
+                        <p className="text-xs text-muted uppercase tracking-wider mb-1">Winner</p>
                         <p className="text-2xl font-bold">{getName(matchState.winnerId)}</p>
                         {matchState.status === 'match_complete' && (
-                            <p className="text-xs text-gray-600 mt-2">Returning to overview…</p>
+                            <p className="text-xs text-faint mt-2">Returning to overview…</p>
                         )}
                     </div>
                 )}
 
                 {turns.length === 0 && previousLegs.length === 0 && !matchState?.winnerId && (
                     <div className="flex items-center justify-center py-10">
-                        <p className="text-gray-700 text-sm">No throws yet</p>
+                        <p className="text-faint text-sm">No throws yet</p>
                     </div>
                 )}
 
@@ -197,13 +197,13 @@ export default function SpectatorMatch() {
                     const isCurrentLeg = legIdx === 0
                     return (
                         <div key={legData.legNumber}>
-                            <div className="flex items-center gap-3 px-4 py-2 bg-gray-900/60">
-                                <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+                            <div className="flex items-center gap-3 px-4 py-2 bg-surface/60">
+                                <span className="text-xs font-semibold uppercase tracking-wider text-muted">
                                     Leg {legData.legNumber}
                                 </span>
                                 {isCurrentLeg && matchState?.status !== 'match_complete' && (
-                                    <span className="flex items-center gap-1 text-xs text-green-400 font-medium">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-green-400 inline-block animate-pulse" />
+                                    <span className="flex items-center gap-1 text-xs text-success font-medium">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-success inline-block animate-pulse" />
                                         Live
                                     </span>
                                 )}
@@ -211,27 +211,27 @@ export default function SpectatorMatch() {
                             {[...legData.turns].reverse().map((turn, i) => {
                                 const playerColor = players.find(p => p._id === turn.playerId)?.avatarColor ?? '#6b7280'
                                 return (
-                                    <div key={i} className={`flex items-center gap-3 px-4 py-2.5 border-b border-gray-900 ${
-                                        turn.isCheckout ? 'bg-green-950/20' : turn.isBust ? 'bg-red-950/20' : ''
+                                    <div key={i} className={`flex items-center gap-3 px-4 py-2.5 border-b border-line ${
+                                        turn.isCheckout ? 'bg-accent-soft' : turn.isBust ? 'bg-danger-soft' : ''
                                     }`}>
                                         <div className="w-2 h-2 rounded-full shrink-0" style={{ background: playerColor }} />
-                                        <span className="text-sm font-medium text-gray-300 w-16 truncate shrink-0">{getName(turn.playerId)}</span>
+                                        <span className="text-sm font-medium text-fg w-16 truncate shrink-0">{getName(turn.playerId)}</span>
                                         <div className="flex gap-1 flex-1 flex-wrap">
                                             {turn.darts.map((d, j) => (
                                                 <span key={j} className={`text-xs px-1.5 py-0.5 rounded font-mono font-medium ${
-                                                    d.notation === 'MISS' ? 'bg-gray-800 text-gray-600' : 'bg-gray-800 text-gray-300'
+                                                    d.notation === 'MISS' ? 'bg-surface-2 text-faint' : 'bg-surface-2 text-fg'
                                                 }`}>{d.notation}</span>
                                             ))}
                                         </div>
                                         <div className="flex items-center gap-2 shrink-0">
                                             {turn.isBust ? (
-                                                <span className="text-xs text-red-400 font-semibold">Bust</span>
+                                                <span className="text-xs text-danger font-semibold">Bust</span>
                                             ) : turn.isCheckout ? (
-                                                <span className="text-xs text-green-400 font-semibold">CO</span>
+                                                <span className="text-xs text-success font-semibold">CO</span>
                                             ) : (
-                                                <span className="text-sm font-bold tabular-nums text-white">{turn.turnScore}</span>
+                                                <span className="text-sm font-bold tabular-nums text-fg">{turn.turnScore}</span>
                                             )}
-                                            <span className="text-xs text-gray-600 tabular-nums w-7 text-right">
+                                            <span className="text-xs text-faint tabular-nums w-7 text-right">
                                                 {!turn.isBust && turn.remainingAfter > 0 ? turn.remainingAfter : ''}
                                             </span>
                                         </div>

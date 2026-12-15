@@ -1,0 +1,72 @@
+/* Design tokens from T-Rext-DesignSystem (tokens.json). Dark is the default; html.light switches. */
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 400; font-display: swap; src: url('/fonts/plus-jakarta-sans-latin-400.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 600; font-display: swap; src: url('/fonts/plus-jakarta-sans-latin-600.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 700; font-display: swap; src: url('/fonts/plus-jakarta-sans-latin-700.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 800; font-display: swap; src: url('/fonts/plus-jakarta-sans-latin-800.woff2') format('woff2'); }
+
+:root {
+  --bg: #1b1b1d;
+  --bg-elevated: #242526;
+  --surface: #202123;
+  --surface-2: #2a2b2e;
+  --surface-hover: #303134;
+  --text: #e3e3e3;
+  --text-muted: #a8acb3;
+  --text-faint: #7d828a;
+  --border: #36383c;
+  --border-strong: #46494e;
+  --accent: #3dbe7a;
+  --accent-dark: #33a86a;
+  --accent-contrast: #0c1f14;
+  --accent-soft: #3dbe7a1f;
+  --brand-mint: #17301f;
+  --brand-pen: #f6b93b;
+  --danger: #ff6b6b;
+  --danger-soft: #e1323826;
+  --warning: #f2b84b;
+  --warning-text: #f2b84b;
+  --warning-soft: #e6a70026;
+  --success: #4fd18b;
+  --info: #5bc0de;
+  --topbar-bg: #1a1a1a;
+  --statusbar-bg: #145c33;
+  --statusbar-fg: #e6f4ef;
+  --overlay: rgba(0,0,0,0.6);
+  --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 4px 16px rgba(0,0,0,0.4);
+  --shadow-lg: 0 10px 40px rgba(0,0,0,0.6);
+  --font-ui: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  color-scheme: dark;
+}
+html.light {
+  --bg: #ffffff;
+  --bg-elevated: #ffffff;
+  --surface: #f6f7f8;
+  --surface-2: #eef0f2;
+  --surface-hover: #ebedf0;
+  --text: #1a1a1a;
+  --text-muted: #606770;
+  --text-faint: #8d949e;
+  --border: #dadde1;
+  --border-strong: #c5c9ce;
+  --accent: #1f8b4c;
+  --accent-dark: #1a7a42;
+  --accent-contrast: #ffffff;
+  --accent-soft: #1f8b4c1f;
+  --brand-mint: #e6f8ee;
+  --brand-pen: #f6b93b;
+  --danger: #d0212c;
+  --danger-soft: #ffebec;
+  --warning: #b07800;
+  --warning-text: #8a5e00;
+  --warning-soft: #fff8e6;
+  --success: #00804a;
+  --info: #1a7fa8;
+  --topbar-bg: #ffffff;
+  --statusbar-bg: #1f8b4c;
+  --statusbar-fg: #ffffff;
+  --overlay: rgba(28,30,33,0.45);
+  --shadow: 0 1px 2px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.1);
+  --shadow-lg: 0 10px 40px rgba(0,0,0,0.18);
+  color-scheme: light;
+}

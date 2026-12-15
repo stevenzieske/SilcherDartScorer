@@ -17,13 +17,13 @@ function ConfirmModal({ title, message, confirmLabel, confirmClass, onConfirm, o
 }) {
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 animate-fade-in">
-            <div className="bg-gray-900 border border-gray-700 rounded-2xl p-6 w-full max-w-sm animate-scale-in">
+            <div className="bg-surface border border-line-strong rounded-2xl p-6 w-full max-w-sm animate-scale-in">
                 <h2 className="text-lg font-bold mb-2">{title}</h2>
-                <p className="text-gray-400 text-sm mb-6">{message}</p>
+                <p className="text-muted text-sm mb-6">{message}</p>
                 <div className="flex gap-3">
                     <button
                         onClick={onCancel}
-                        className="flex-1 bg-gray-800 hover:bg-gray-700 text-white font-semibold text-sm py-2.5 rounded-xl transition-colors">
+                        className="flex-1 bg-surface-2 hover:bg-hover text-fg font-semibold text-sm py-2.5 rounded-xl transition-colors">
                         Cancel
                     </button>
                     <button
@@ -104,34 +104,34 @@ export default function MatchSelect() {
     const hasActive = active.length > 0
 
     return (
-        <div className="min-h-screen bg-gray-950 text-white">
+        <div className="min-h-screen bg-bg text-fg">
             <div className="max-w-lg mx-auto px-4 pb-6"
                 style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
                 <div className="mb-6"><BackButton to="/" label="Home" /></div>
                 <h1 className="text-2xl font-bold mb-6">Select Match</h1>
 
                 {!hasPending && !hasActive && (
-                    <div className="bg-gray-900 border border-gray-800 rounded-2xl p-8 text-center">
-                        <p className="text-gray-500">No matches available right now</p>
+                    <div className="bg-surface border border-line rounded-2xl p-8 text-center">
+                        <p className="text-muted">No matches available right now</p>
                     </div>
                 )}
 
                 {/* Upcoming — judge can start */}
                 {hasPending && (
                     <div className="mb-6">
-                        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3">Upcoming</p>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-3">Upcoming</p>
                         <div className="flex flex-col gap-2">
                             {pending.map(m => (
                                 <div key={m._id}
-                                    className="bg-gray-900 border border-gray-800 rounded-2xl px-5 py-4 flex items-center justify-between gap-4">
+                                    className="bg-surface border border-line rounded-2xl px-5 py-4 flex items-center justify-between gap-4">
                                     <div>
                                         <p className="font-semibold">{matchLabel(m)}</p>
-                                        {m.board && <p className="text-sm text-gray-500 mt-0.5">Board {m.board}</p>}
+                                        {m.board && <p className="text-sm text-muted mt-0.5">Board {m.board}</p>}
                                     </div>
                                     <button
                                         onClick={() => setConfirmStart(m)}
                                         disabled={busy === m._id}
-                                        className="shrink-0 bg-white hover:bg-gray-200 disabled:opacity-50 text-gray-950 font-semibold text-sm px-4 py-2 rounded-xl transition-colors">
+                                        className="shrink-0 bg-accent hover:bg-accent-dark disabled:opacity-50 text-accent-fg font-semibold text-sm px-4 py-2 rounded-xl transition-colors">
                                         {busy === m._id ? 'Starting…' : 'Start'}
                                     </button>
                                 </div>
@@ -143,30 +143,30 @@ export default function MatchSelect() {
                 {/* Active — judge can claim or reset */}
                 {hasActive && (
                     <div>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3">
-                            Live <span className="inline-block w-1.5 h-1.5 bg-green-400 rounded-full ml-1 align-middle" />
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-3">
+                            Live <span className="inline-block w-1.5 h-1.5 bg-success rounded-full ml-1 align-middle" />
                         </p>
                         <div className="flex flex-col gap-2">
                             {active.map(m => {
                                 const claimed = !!claims[m._id]
                                 return (
                                     <div key={m._id}
-                                        className="bg-gray-900 border border-gray-800 rounded-2xl px-5 py-4 flex items-center justify-between gap-3">
+                                        className="bg-surface border border-line rounded-2xl px-5 py-4 flex items-center justify-between gap-3">
                                         <div
                                             onClick={() => !claimed && navigate(`/judge/matches/${m._id}`)}
                                             className={`flex-1 min-w-0 ${claimed ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}>
                                             <p className="font-semibold">{matchLabel(m)}</p>
-                                            {m.board && <p className="text-sm text-gray-500 mt-0.5">Board {m.board}</p>}
+                                            {m.board && <p className="text-sm text-muted mt-0.5">Board {m.board}</p>}
                                         </div>
                                         <div className="flex items-center gap-2 shrink-0">
-                                            {claimed && <span className="text-xs text-gray-400">In use</span>}
-                                            <span className="text-xs px-2.5 py-1 rounded-full font-medium bg-green-900 text-green-400">
+                                            {claimed && <span className="text-xs text-muted">In use</span>}
+                                            <span className="text-xs px-2.5 py-1 rounded-full font-medium bg-accent-soft text-success">
                                                 {m.status}
                                             </span>
                                             <button
                                                 onClick={() => setConfirmReset(m)}
                                                 disabled={busy === m._id}
-                                                className="text-xs px-2.5 py-1 rounded-xl font-medium bg-gray-800 hover:bg-red-950 hover:text-red-400 text-gray-400 transition-colors disabled:opacity-50">
+                                                className="text-xs px-2.5 py-1 rounded-xl font-medium bg-surface-2 hover:bg-danger-soft hover:text-danger text-muted transition-colors disabled:opacity-50">
                                                 Reset
                                             </button>
                                         </div>
@@ -180,21 +180,21 @@ export default function MatchSelect() {
 
             {confirmStart && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 animate-fade-in">
-                    <div className="bg-gray-900 border border-gray-700 rounded-2xl p-6 w-full max-w-sm animate-scale-in">
+                    <div className="bg-surface border border-line-strong rounded-2xl p-6 w-full max-w-sm animate-scale-in">
                         <h2 className="text-lg font-bold mb-1">Who throws first?</h2>
-                        <p className="text-gray-500 text-sm mb-5">{matchLabel(confirmStart)}</p>
+                        <p className="text-muted text-sm mb-5">{matchLabel(confirmStart)}</p>
                         <div className="flex flex-col gap-3">
                             {confirmStart.players.map((pid, i) => (
                                 <button
                                     key={pid}
                                     onClick={() => startMatch(confirmStart, i as 0 | 1)}
-                                    className="bg-gray-800 hover:bg-white hover:text-gray-950 border border-gray-700 hover:border-white rounded-xl py-4 font-semibold transition-colors">
+                                    className="bg-surface-2 hover:bg-accent hover:text-accent-fg border border-line-strong hover:border-accent rounded-xl py-4 font-semibold transition-colors">
                                     {getName(pid)}
                                 </button>
                             ))}
                             <button
                                 onClick={() => setConfirmStart(null)}
-                                className="text-gray-600 hover:text-white text-sm py-2 transition-colors">
+                                className="text-faint hover:text-fg text-sm py-2 transition-colors">
                                 Cancel
                             </button>
                         </div>
@@ -207,7 +207,7 @@ export default function MatchSelect() {
                     title="Reset match?"
                     message={`Reset ${matchLabel(confirmReset)}? All scores will be deleted and the match will return to upcoming.`}
                     confirmLabel="Reset"
-                    confirmClass="bg-red-600 hover:bg-red-500 text-white"
+                    confirmClass="bg-danger hover:bg-danger text-accent-fg"
                     onConfirm={() => resetMatch(confirmReset)}
                     onCancel={() => setConfirmReset(null)}
                 />

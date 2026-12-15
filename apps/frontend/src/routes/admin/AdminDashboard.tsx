@@ -98,46 +98,46 @@ export default function AdminDashboard() {
     }
 
     return (
-        <div className="min-h-screen bg-gray-950 text-white">
+        <div className="min-h-screen bg-bg text-fg">
             <div className="max-w-2xl mx-auto px-4 pb-6"
                 style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
                 <div className="flex items-center justify-between mb-6">
                     <BackButton to="/" label="Home" />
                     <button onClick={() => navigate('/admin/players')}
-                        className="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white transition-colors">
-                        Players <span className="text-gray-600">→</span>
+                        className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg transition-colors">
+                        Players <span className="text-faint">→</span>
                     </button>
                 </div>
 
                 <div className="flex items-center justify-between mb-6">
                     <h1 className="text-2xl font-bold">Tournaments</h1>
                     <button onClick={() => navigate('/admin/tournaments/new')}
-                        className="bg-white hover:bg-gray-200 text-gray-950 px-4 py-2 rounded-xl text-sm font-semibold transition-colors">
+                        className="bg-accent hover:bg-accent-dark text-accent-fg px-4 py-2 rounded-xl text-sm font-semibold transition-colors">
                         + New
                     </button>
                 </div>
 
                 {tournaments.length === 0 ? (
-                    <div className="bg-gray-900 border border-gray-800 rounded-2xl p-8 text-center">
-                        <p className="text-gray-500">No tournaments yet</p>
+                    <div className="bg-surface border border-line rounded-2xl p-8 text-center">
+                        <p className="text-muted">No tournaments yet</p>
                     </div>
                 ) : (
                     <div className="flex flex-col gap-2">
                         {tournaments.map(t => (
                             <div key={t._id}
                                 onClick={() => navigate(`/admin/tournaments/${t._id}`)}
-                                className="bg-gray-900 hover:bg-gray-800 border border-gray-800 cursor-pointer rounded-2xl px-5 py-4 flex items-center justify-between gap-3 transition-colors">
+                                className="bg-surface hover:bg-surface-2 border border-line cursor-pointer rounded-2xl px-5 py-4 flex items-center justify-between gap-3 transition-colors">
                                 <div className="min-w-0 flex-1">
                                     <p className="font-semibold truncate">{t.name}</p>
-                                    <p className="text-sm text-gray-500 mt-0.5">{t.players.length} players</p>
+                                    <p className="text-sm text-muted mt-0.5">{t.players.length} players</p>
                                 </div>
                                 <span className={`text-xs px-2.5 py-1 rounded-full font-medium shrink-0 ${
-                                    t.status === 'active' ? 'bg-green-900 text-green-400' :
-                                    'bg-gray-800 text-gray-400'
+                                    t.status === 'active' ? 'bg-accent-soft text-success' :
+                                    'bg-surface-2 text-muted'
                                 }`}>{t.status.charAt(0).toUpperCase() + t.status.slice(1)}</span>
                                 <button
                                     onClick={e => { e.stopPropagation(); setConfirmDelete(t) }}
-                                    className="text-gray-600 hover:text-red-400 text-sm px-1 py-1 shrink-0 transition-colors">
+                                    className="text-faint hover:text-danger text-sm px-1 py-1 shrink-0 transition-colors">
                                     Delete
                                 </button>
                             </div>
@@ -146,26 +146,26 @@ export default function AdminDashboard() {
                 )}
 
                 {/* Backup */}
-                <div className="mt-8 pt-6 border-t border-gray-800">
-                    <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">Data</h2>
+                <div className="mt-8 pt-6 border-t border-line">
+                    <h2 className="text-sm font-semibold text-muted uppercase tracking-wider mb-3">Data</h2>
                     <div className="flex gap-3">
                         <button onClick={handleExport} disabled={exporting}
-                            className="flex-1 bg-gray-900 hover:bg-gray-800 disabled:opacity-50 border border-gray-800 text-white font-semibold py-3 rounded-xl text-sm transition-colors">
+                            className="flex-1 bg-surface hover:bg-surface-2 disabled:opacity-50 border border-line text-fg font-semibold py-3 rounded-xl text-sm transition-colors">
                             {exporting ? 'Exporting…' : 'Export'}
                         </button>
                         <button onClick={() => { setFeedback(null); fileInputRef.current?.click() }}
-                            className="flex-1 bg-gray-900 hover:bg-gray-800 border border-gray-800 text-white font-semibold py-3 rounded-xl text-sm transition-colors">
+                            className="flex-1 bg-surface hover:bg-surface-2 border border-line text-fg font-semibold py-3 rounded-xl text-sm transition-colors">
                             Import
                         </button>
                         <button onClick={() => { setFeedback(null); setNukeInput(''); setShowNuke(true) }}
-                            className="flex-1 bg-gray-900 hover:bg-red-950 border border-gray-800 hover:border-red-900 text-red-500 font-semibold py-3 rounded-xl text-sm transition-colors">
+                            className="flex-1 bg-surface hover:bg-danger-soft border border-line hover:border-danger text-danger font-semibold py-3 rounded-xl text-sm transition-colors">
                             Nuke
                         </button>
                         <input ref={fileInputRef} type="file" accept=".json" className="hidden"
                             onChange={e => { const f = e.target.files?.[0]; if (f) { setImportFile(f); e.target.value = '' } }} />
                     </div>
                     {feedback && (
-                        <p className={`text-sm mt-3 text-center ${feedback.ok ? 'text-green-400' : 'text-red-400'}`}>
+                        <p className={`text-sm mt-3 text-center ${feedback.ok ? 'text-success' : 'text-danger'}`}>
                             {feedback.msg}
                         </p>
                     )}
@@ -175,18 +175,18 @@ export default function AdminDashboard() {
             {/* Tournament delete confirmation */}
             {confirmDelete && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 animate-fade-in">
-                    <div className="bg-gray-900 border border-gray-700 rounded-2xl p-6 w-full max-w-sm animate-scale-in">
+                    <div className="bg-surface border border-line-strong rounded-2xl p-6 w-full max-w-sm animate-scale-in">
                         <h2 className="text-lg font-bold mb-2">Delete tournament?</h2>
-                        <p className="text-gray-400 text-sm mb-6">
-                            <span className="text-white font-medium">{confirmDelete.name}</span> and all its matches and stats will be permanently deleted.
+                        <p className="text-muted text-sm mb-6">
+                            <span className="text-fg font-medium">{confirmDelete.name}</span> and all its matches and stats will be permanently deleted.
                         </p>
                         <div className="flex gap-3">
                             <button onClick={() => setConfirmDelete(null)} disabled={deleting}
-                                className="flex-1 bg-gray-800 hover:bg-gray-700 text-white font-semibold text-sm py-2.5 rounded-xl transition-colors">
+                                className="flex-1 bg-surface-2 hover:bg-hover text-fg font-semibold text-sm py-2.5 rounded-xl transition-colors">
                                 Cancel
                             </button>
                             <button onClick={handleDeleteTournament} disabled={deleting}
-                                className="flex-1 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-semibold text-sm py-2.5 rounded-xl transition-colors">
+                                className="flex-1 bg-danger hover:bg-danger disabled:opacity-50 text-accent-fg font-semibold text-sm py-2.5 rounded-xl transition-colors">
                                 {deleting ? 'Deleting…' : 'Delete'}
                             </button>
                         </div>
@@ -197,19 +197,19 @@ export default function AdminDashboard() {
             {/* Import confirmation */}
             {importFile && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 animate-fade-in">
-                    <div className="bg-gray-900 border border-gray-700 rounded-2xl p-6 w-full max-w-sm animate-scale-in">
+                    <div className="bg-surface border border-line-strong rounded-2xl p-6 w-full max-w-sm animate-scale-in">
                         <h2 className="text-lg font-bold mb-2">Replace all data?</h2>
-                        <p className="text-gray-400 text-sm mb-1">
-                            Importing <span className="text-white font-medium">{importFile.name}</span> will permanently replace all current players, tournaments, matches, and stats.
+                        <p className="text-muted text-sm mb-1">
+                            Importing <span className="text-fg font-medium">{importFile.name}</span> will permanently replace all current players, tournaments, matches, and stats.
                         </p>
-                        <p className="text-gray-500 text-xs mb-6">This cannot be undone. Export first if you want to keep the current state.</p>
+                        <p className="text-muted text-xs mb-6">This cannot be undone. Export first if you want to keep the current state.</p>
                         <div className="flex gap-3">
                             <button onClick={() => setImportFile(null)} disabled={importing}
-                                className="flex-1 bg-gray-800 hover:bg-gray-700 text-white font-semibold text-sm py-2.5 rounded-xl transition-colors">
+                                className="flex-1 bg-surface-2 hover:bg-hover text-fg font-semibold text-sm py-2.5 rounded-xl transition-colors">
                                 Cancel
                             </button>
                             <button onClick={handleImportConfirm} disabled={importing}
-                                className="flex-1 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-semibold text-sm py-2.5 rounded-xl transition-colors">
+                                className="flex-1 bg-danger hover:bg-danger disabled:opacity-50 text-accent-fg font-semibold text-sm py-2.5 rounded-xl transition-colors">
                                 {importing ? 'Importing…' : 'Replace & Import'}
                             </button>
                         </div>
@@ -220,13 +220,13 @@ export default function AdminDashboard() {
             {/* Nuke confirmation */}
             {showNuke && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 animate-fade-in">
-                    <div className="bg-gray-900 border border-red-900 rounded-2xl p-6 w-full max-w-sm animate-scale-in">
-                        <h2 className="text-lg font-bold mb-1 text-red-400">Wipe all data</h2>
-                        <p className="text-gray-400 text-sm mb-4">
+                    <div className="bg-surface border border-danger rounded-2xl p-6 w-full max-w-sm animate-scale-in">
+                        <h2 className="text-lg font-bold mb-1 text-danger">Wipe all data</h2>
+                        <p className="text-muted text-sm mb-4">
                             This permanently deletes every player, tournament, match, and stat. There is no undo.
                         </p>
-                        <p className="text-gray-500 text-xs mb-2">
-                            Type <span className="text-white font-mono font-bold">{NUKE_CONFIRM_WORD}</span> to confirm
+                        <p className="text-muted text-xs mb-2">
+                            Type <span className="text-fg font-mono font-bold">{NUKE_CONFIRM_WORD}</span> to confirm
                         </p>
                         <input
                             type="text"
@@ -235,17 +235,17 @@ export default function AdminDashboard() {
                             onKeyDown={e => e.key === 'Enter' && handleNuke()}
                             placeholder={NUKE_CONFIRM_WORD}
                             autoFocus
-                            className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-white font-mono placeholder-gray-600 outline-none focus:border-red-700 mb-4 transition-colors"
+                            className="w-full bg-surface-2 border border-line-strong rounded-xl px-4 py-2.5 text-fg font-mono placeholder-gray-600 outline-none focus:border-danger mb-4 transition-colors"
                         />
                         <div className="flex gap-3">
                             <button onClick={() => setShowNuke(false)} disabled={nuking}
-                                className="flex-1 bg-gray-800 hover:bg-gray-700 text-white font-semibold text-sm py-2.5 rounded-xl transition-colors">
+                                className="flex-1 bg-surface-2 hover:bg-hover text-fg font-semibold text-sm py-2.5 rounded-xl transition-colors">
                                 Cancel
                             </button>
                             <button
                                 onClick={handleNuke}
                                 disabled={nuking || nukeInput !== NUKE_CONFIRM_WORD}
-                                className="flex-1 bg-red-700 hover:bg-red-600 disabled:opacity-30 text-white font-semibold text-sm py-2.5 rounded-xl transition-colors">
+                                className="flex-1 bg-danger hover:bg-danger disabled:opacity-30 text-accent-fg font-semibold text-sm py-2.5 rounded-xl transition-colors">
                                 {nuking ? 'Wiping…' : 'Wipe Everything'}
                             </button>
                         </div>

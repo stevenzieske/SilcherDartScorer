@@ -128,8 +128,8 @@ export default function JudgeMatch() {
 
     if (!match) {
         return (
-            <div className="min-h-screen bg-gray-950 text-white flex items-center justify-center">
-                <p className="text-gray-500">Loading…</p>
+            <div className="min-h-screen bg-bg text-fg flex items-center justify-center">
+                <p className="text-muted">Loading…</p>
             </div>
         )
     }
@@ -168,32 +168,32 @@ export default function JudgeMatch() {
     const winnerName = matchState?.winnerId ? getName(matchState.winnerId) : ''
 
     return (
-        <div className="h-[100dvh] overflow-hidden bg-gray-950 text-white flex flex-col relative">
+        <div className="h-[100dvh] overflow-hidden bg-bg text-fg flex flex-col relative">
             {/* Win confirmation overlay */}
             {matchState?.status === 'match_complete' && matchState.winnerId && (
-                <div className="absolute inset-0 bg-gray-950/95 backdrop-blur-sm flex flex-col items-center justify-center z-50 px-8 animate-fade-in">
+                <div className="absolute inset-0 bg-bg/95 backdrop-blur-sm flex flex-col items-center justify-center z-50 px-8 animate-fade-in">
                     <div className="text-center mb-10">
-                        <p className="text-xs font-semibold uppercase tracking-widest text-yellow-500 mb-4">Match Complete</p>
+                        <p className="text-xs font-semibold uppercase tracking-widest text-warning-text mb-4">Match Complete</p>
                         <p className="text-4xl font-bold mb-2">{winnerName}</p>
-                        <p className="text-gray-500 text-sm">wins the match</p>
+                        <p className="text-muted text-sm">wins the match</p>
                     </div>
                     <div className="flex flex-col gap-3 w-full max-w-xs">
                         <button
                             onClick={() => match?.isQuickMatch ? navigate('/quick-match') : navigate('/judge')}
-                            className="w-full py-4 rounded-2xl bg-white text-gray-950 font-bold text-lg">
+                            className="w-full py-4 rounded-2xl bg-accent text-accent-fg font-bold text-lg">
                             Confirm &amp; Continue
                         </button>
                         <button
                             onClick={undoLast}
                             disabled={submitting}
-                            className="w-full py-3 rounded-2xl bg-red-950 border border-red-900 text-red-400 font-semibold text-sm disabled:opacity-40">
+                            className="w-full py-3 rounded-2xl bg-danger-soft border border-danger text-danger font-semibold text-sm disabled:opacity-40">
                             Undo Last Throw
                         </button>
                     </div>
                 </div>
             )}
             {/* Header */}
-            <div className="bg-gray-900 border-b border-gray-800 px-4 pb-5"
+            <div className="bg-surface border-b border-line px-4 pb-5"
                 style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }}>
                 <div className="mb-4">
                     <BackButton to={match.isQuickMatch ? '/quick-match' : '/judge'} label={match.isQuickMatch ? 'Quick Match' : 'Judge'} />
@@ -209,19 +209,19 @@ export default function JudgeMatch() {
                         const darts = dartCount(p, turns)
                         return (
                             <div key={p} ref={el => { playerPanelRefs.current[i] = el }} className={`min-w-[130px] rounded-2xl p-3 text-center transition-all ${
-                                active ? 'bg-gray-800 ring-1 ring-gray-600' : 'opacity-30'
+                                active ? 'bg-surface-2 ring-1 ring-line-strong' : 'opacity-30'
                             }`}>
-                                <p className="text-xs text-gray-400 mb-1 truncate">{getName(p)}</p>
-                                <p key={displayScore} className={`text-5xl font-bold tabular-nums animate-pop ${isBust ? 'text-red-400' : ''}`}>
+                                <p className="text-xs text-muted mb-1 truncate">{getName(p)}</p>
+                                <p key={displayScore} className={`text-5xl font-bold tabular-nums animate-pop ${isBust ? 'text-danger' : ''}`}>
                                     {displayScore}
                                 </p>
                                 <div className="flex justify-center gap-3 mt-1">
-                                    <p className="text-xs text-gray-500">{matchState?.legsWon[i] ?? 0}/{matchState?.rules.legsToWin ?? match?.ruleLegsToWin ?? '?'} legs</p>
+                                    <p className="text-xs text-muted">{matchState?.legsWon[i] ?? 0}/{matchState?.rules.legsToWin ?? match?.ruleLegsToWin ?? '?'} legs</p>
                                     {setsToWin > 0 && (
-                                        <p className="text-xs text-gray-500">{matchState?.setsWon[i] ?? 0} sets</p>
+                                        <p className="text-xs text-muted">{matchState?.setsWon[i] ?? 0} sets</p>
                                     )}
-                                    <p className="text-xs text-gray-500">{darts} darts</p>
-                                    <p className="text-xs text-gray-500">avg {calcAverage(p, turns)}</p>
+                                    <p className="text-xs text-muted">{darts} darts</p>
+                                    <p className="text-xs text-muted">avg {calcAverage(p, turns)}</p>
                                 </div>
                             </div>
                         )
@@ -230,51 +230,51 @@ export default function JudgeMatch() {
                 </div>
                 <div className="flex items-center justify-center gap-3 mt-3">
                     {match.board != null && (
-                        <span className="text-xs text-gray-500">Board {match.board}</span>
+                        <span className="text-xs text-muted">Board {match.board}</span>
                     )}
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-muted">
                         Leg {leg?.legNumber ?? 1} · {getName(currentPlayerId)}'s turn
                     </p>
                     {doubleIn && remaining === startingScore && (
-                        <span className="text-xs font-semibold text-amber-500 bg-amber-950/60 px-2 py-0.5 rounded-full">Double In</span>
+                        <span className="text-xs font-semibold text-warning-text bg-warning-soft px-2 py-0.5 rounded-full">Double In</span>
                     )}
                 </div>
             </div>
 
             {/* Checkout hint */}
-            <div className={`px-4 py-2 border-b border-gray-800 flex items-center justify-center gap-2 min-h-[36px] transition-all ${
-                checkoutHint ? 'bg-green-950' : 'bg-gray-950'
+            <div className={`px-4 py-2 border-b border-line flex items-center justify-center gap-2 min-h-[36px] transition-all ${
+                checkoutHint ? 'bg-accent-soft' : 'bg-bg'
             }`}>
                 {checkoutHint ? (
                     <>
-                        <span className="text-xs font-semibold uppercase tracking-wider text-green-500">Checkout</span>
+                        <span className="text-xs font-semibold uppercase tracking-wider text-success">Checkout</span>
                         <div className="flex gap-1.5">
                             {checkoutHint.map((d, i) => (
                                 <span key={i} className={`text-sm font-bold px-2 py-0.5 rounded-lg ${
                                     d.done
-                                        ? 'text-green-700 bg-green-950 line-through'
-                                        : 'text-green-300 bg-green-900'
+                                        ? 'text-success bg-accent-soft line-through'
+                                        : 'text-success bg-accent-soft'
                                 }`}>{d.notation}</span>
                             ))}
                         </div>
                     </>
                 ) : (
-                    <span className="text-xs text-gray-700">—</span>
+                    <span className="text-xs text-faint">—</span>
                 )}
             </div>
 
             {/* Pending darts */}
-            <div className="flex justify-center gap-3 px-4 py-3 bg-gray-950 border-b border-gray-800">
+            <div className="flex justify-center gap-3 px-4 py-3 bg-bg border-b border-line">
                 {[0, 1, 2].map(i => (
                     <div key={`${i}:${displayDarts[i] ?? ''}`} className={`flex-1 max-w-[80px] h-14 rounded-xl flex items-center justify-center text-sm font-bold border transition-colors ${
-                        displayDarts[i] ? 'bg-gray-800 border-gray-600 text-white animate-pop' : 'bg-gray-900 border-gray-800 text-gray-600'
+                        displayDarts[i] ? 'bg-surface-2 border-line-strong text-fg animate-pop' : 'bg-surface border-line text-faint'
                     }`}>
                         {displayDarts[i] ?? '—'}
                     </div>
                 ))}
             </div>
 
-            {error && <p className="text-red-400 text-center text-xs px-4 py-2">{error}</p>}
+            {error && <p className="text-danger text-center text-xs px-4 py-2">{error}</p>}
 
             {/* Modifier toggles */}
             <div className="flex gap-2 px-4 py-3">
@@ -283,8 +283,8 @@ export default function JudgeMatch() {
                         onClick={() => setModifier(prev => prev === m ? null : m)}
                         className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border transition-colors ${
                             modifier === m
-                                ? 'bg-white text-gray-950 border-white'
-                                : 'bg-gray-900 border-gray-800 text-gray-400 hover:border-gray-700'
+                                ? 'bg-accent text-accent-fg border-accent'
+                                : 'bg-surface border-line text-muted hover:border-line-strong'
                         }`}>
                         {m}
                     </button>
@@ -302,23 +302,23 @@ export default function JudgeMatch() {
                             <button key={v}
                                 onClick={() => throwDart(label)}
                                 disabled={disabled}
-                                className="bg-gray-900 hover:bg-gray-800 disabled:opacity-30 border border-gray-800 hover:border-gray-700 rounded-xl font-bold text-lg transition-colors">
+                                className="bg-surface hover:bg-surface-2 disabled:opacity-30 border border-line hover:border-line-strong rounded-xl font-bold text-lg transition-colors">
                                 {label}
                             </button>
                         )
                     })}
                     {/* Last row: Bull | Undo | Miss */}
                     <button onClick={() => throwDart(bullNotation)} disabled={disabled}
-                        className="bg-gray-900 hover:bg-gray-800 disabled:opacity-30 border border-gray-800 hover:border-gray-700 rounded-xl font-bold col-span-2 flex flex-col items-center justify-center leading-tight transition-colors">
+                        className="bg-surface hover:bg-surface-2 disabled:opacity-30 border border-line hover:border-line-strong rounded-xl font-bold col-span-2 flex flex-col items-center justify-center leading-tight transition-colors">
                         <span>{bullLabel}</span>
-                        <span className="text-xs font-normal text-gray-500">{bullSub}</span>
+                        <span className="text-xs font-normal text-muted">{bullSub}</span>
                     </button>
                     <button onClick={undoLast}
-                        className="bg-red-950 hover:bg-red-900 border border-red-900 text-red-400 rounded-xl font-semibold text-sm col-span-1 transition-colors">
+                        className="bg-danger-soft hover:bg-danger-soft border border-danger text-danger rounded-xl font-semibold text-sm col-span-1 transition-colors">
                         Undo
                     </button>
                     <button onClick={() => throwDart('MISS')} disabled={disabled}
-                        className="bg-gray-900 hover:bg-gray-800 disabled:opacity-30 border border-gray-700 hover:border-gray-600 text-gray-400 rounded-xl font-bold col-span-2 transition-colors">
+                        className="bg-surface hover:bg-surface-2 disabled:opacity-30 border border-line-strong hover:border-line-strong text-muted rounded-xl font-bold col-span-2 transition-colors">
                         Miss
                     </button>
                 </div>

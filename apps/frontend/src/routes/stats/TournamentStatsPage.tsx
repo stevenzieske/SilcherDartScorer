@@ -60,11 +60,11 @@ function StatRow({ icon, label, playerNames, value, onClick }: {
     return (
         <div
             onClick={onClick}
-            className={`bg-gray-900 border border-gray-800 rounded-2xl px-4 py-4 flex items-center gap-4 ${onClick ? 'hover:border-gray-700 cursor-pointer transition-colors' : ''}`}
+            className={`bg-surface border border-line rounded-2xl px-4 py-4 flex items-center gap-4 ${onClick ? 'hover:border-line-strong cursor-pointer transition-colors' : ''}`}
         >
             <span className="text-2xl shrink-0">{icon}</span>
             <div className="flex-1 min-w-0">
-                <p className="text-xs text-gray-500 uppercase tracking-wider mb-0.5">{label}</p>
+                <p className="text-xs text-muted uppercase tracking-wider mb-0.5">{label}</p>
                 <p className="font-semibold truncate">{playerNames.join(', ')}</p>
             </div>
             <p className="text-xl font-bold tabular-nums shrink-0">{value}</p>
@@ -73,10 +73,10 @@ function StatRow({ icon, label, playerNames, value, onClick }: {
 }
 
 function rankColor(rank: number) {
-    if (rank === 1) return 'text-yellow-400'
-    if (rank === 2) return 'text-gray-300'
-    if (rank === 3) return 'text-amber-600'
-    return 'text-gray-600'
+    if (rank === 1) return 'text-warning-text'
+    if (rank === 2) return 'text-fg'
+    if (rank === 3) return 'text-warning-text'
+    return 'text-faint'
 }
 
 export default function TournamentStatsPage() {
@@ -96,8 +96,8 @@ export default function TournamentStatsPage() {
 
     if (error) {
         return (
-            <div className="min-h-screen bg-gray-950 text-white flex items-center justify-center flex-col gap-3">
-                <p className="text-gray-400">Could not load tournament stats</p>
+            <div className="min-h-screen bg-bg text-fg flex items-center justify-center flex-col gap-3">
+                <p className="text-muted">Could not load tournament stats</p>
                 <BackButton label="Back" />
             </div>
         )
@@ -105,8 +105,8 @@ export default function TournamentStatsPage() {
 
     if (!data) {
         return (
-            <div className="min-h-screen bg-gray-950 text-white flex items-center justify-center">
-                <p className="text-gray-500">Loading…</p>
+            <div className="min-h-screen bg-bg text-fg flex items-center justify-center">
+                <p className="text-muted">Loading…</p>
             </div>
         )
     }
@@ -127,28 +127,28 @@ export default function TournamentStatsPage() {
         })
 
         return (
-            <div className="min-h-screen bg-gray-950 text-white">
+            <div className="min-h-screen bg-bg text-fg">
                 <div className="max-w-lg mx-auto px-4 pb-6"
                     style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
                     <div className="mb-6">
                         <button
                             onClick={() => setSelectedStat(null)}
-                            className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-white transition-colors"
+                            className="flex items-center gap-1.5 text-sm text-muted hover:text-fg transition-colors"
                         >
                             ← Back to Stats
                         </button>
                     </div>
                     <div className="mb-6">
                         <h1 className="text-2xl font-bold">{icon} {label}</h1>
-                        <p className="text-gray-500 text-sm mt-0.5">{data.tournamentName}</p>
+                        <p className="text-muted text-sm mt-0.5">{data.tournamentName}</p>
                     </div>
                     {ranked.length === 0 ? (
-                        <p className="text-gray-600 text-sm">No data yet</p>
+                        <p className="text-faint text-sm">No data yet</p>
                     ) : (
                         <div className="flex flex-col gap-2">
                             {ranked.map(entry => (
                                 <div key={entry.playerId}
-                                    className="bg-gray-900 border border-gray-800 rounded-xl px-4 py-3 flex items-center gap-4">
+                                    className="bg-surface border border-line rounded-xl px-4 py-3 flex items-center gap-4">
                                     <span className={`text-lg font-bold tabular-nums w-8 shrink-0 ${rankColor(entry.rank)}`}>
                                         {entry.rank}.
                                     </span>
@@ -164,18 +164,18 @@ export default function TournamentStatsPage() {
     }
 
     return (
-        <div className="min-h-screen bg-gray-950 text-white">
+        <div className="min-h-screen bg-bg text-fg">
             <div className="max-w-lg mx-auto px-4 pb-6"
                 style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
                 <div className="mb-6"><BackButton label="Back" /></div>
 
                 <div className="mb-6">
                     <h1 className="text-2xl font-bold">{data.tournamentName}</h1>
-                    <p className="text-gray-500 text-sm mt-0.5">{data.totalMatches} completed match{data.totalMatches !== 1 ? 'es' : ''}</p>
+                    <p className="text-muted text-sm mt-0.5">{data.totalMatches} completed match{data.totalMatches !== 1 ? 'es' : ''}</p>
                 </div>
 
                 {data.totalMatches === 0 ? (
-                    <p className="text-gray-600 text-sm">No completed matches yet</p>
+                    <p className="text-faint text-sm">No completed matches yet</p>
                 ) : (
                     <div className="flex flex-col gap-3">
                         {STAT_CONFIGS.map(config => {

@@ -29,12 +29,12 @@ export default function AdminLogin() {
     }
 
     return (
-        <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center p-6 gap-6 animate-slide-up">
+        <div className="min-h-screen bg-bg flex flex-col items-center justify-center p-6 gap-6 animate-slide-up">
             <div className="text-center">
-                <h1 className="text-2xl font-bold text-white">Admin</h1>
-                <p className="text-gray-500 text-sm mt-1">Enter your PIN to continue</p>
+                <h1 className="text-2xl font-bold text-fg">Admin</h1>
+                <p className="text-muted text-sm mt-1">Enter your PIN to continue</p>
             </div>
-            <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 flex flex-col gap-4 w-full max-w-xs">
+            <div className="bg-surface border border-line rounded-2xl p-6 flex flex-col gap-4 w-full max-w-xs">
                 <input
                     type="password"
                     inputMode="numeric"
@@ -42,16 +42,16 @@ export default function AdminLogin() {
                     onChange={e => setInput(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && login()}
                     placeholder="PIN"
-                    className="bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 outline-none focus:border-gray-500 text-center text-2xl tracking-widest transition-colors"
+                    className="bg-surface-2 border border-line-strong rounded-xl px-4 py-3 text-fg placeholder-gray-500 outline-none focus:border-line-strong text-center text-2xl tracking-widest transition-colors"
                     autoFocus
                 />
-                {error && <p className="text-red-400 text-sm text-center">{error}</p>}
+                {error && <p className="text-danger text-sm text-center">{error}</p>}
                 <button onClick={login} disabled={loading}
-                    className="bg-white hover:bg-gray-200 disabled:opacity-50 text-gray-950 py-3 rounded-xl font-semibold transition-colors">
+                    className="bg-accent hover:bg-accent-dark disabled:opacity-50 text-accent-fg py-3 rounded-xl font-semibold transition-colors">
                     {loading ? 'Checking…' : 'Enter'}
                 </button>
                 <button onClick={() => navigate('/')}
-                    className="text-gray-500 hover:text-white text-sm text-center transition-colors">
+                    className="text-muted hover:text-fg text-sm text-center transition-colors">
                     Cancel
                 </button>
             </div>
