@@ -47,7 +47,8 @@ If one of the two can't be updated, say so in your reply.
 
 - Where skills overlap, use `code-review` and `simplify` over the `agent-skills` and `ponytail` review variants, and `docs-writer` over `agent-skills:documentation-and-adrs`.
 - A missing skill or plugin: say so and give the install command (`/plugin install ponytail@ponytail`; `/plugin marketplace add addyosmani/agent-skills` → `/plugin install agent-skills@addy-agent-skills`). Don't install it yourself.
-- **Advisor** (if available): consult it before committing to an approach for a new feature or security-relevant change, when the same error comes back twice, and before declaring a multi-step task done.
+- **Reviewer**: spawn the read-only `advisor` subagent (Opus, `~/.claude/agents/advisor.md`) via the Agent tool before committing to an approach for a new feature or security-relevant change, and when the same error comes back twice. Send it the plan or diff path and one exact question.
+- **Models**: use the aliases `opus`, `sonnet` and `haiku`, never pinned version IDs, so the newest version of each is used. Sonnet is the main model, Opus reviews and designs, Haiku does mechanical work. Never use Fable, not as main model, subagent model or fallback.
 - **Haiku subagents** (`.claude/agents/`) do mechanical work, and this instruction counts as asking for them: `test-runner` (see *Tests*) and `docs-writer` (finished, tested code only; review its result).
 - Keep context small: line ranges rather than whole files, no large outputs pasted back. Don't read `CHANGELOG.md` or `README.md` whole; search for the spot.
 
