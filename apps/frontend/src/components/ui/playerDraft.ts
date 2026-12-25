@@ -16,6 +16,6 @@ export function draftError(draft: PlayerDraft): string {
 
 export const toPlayerBody = (draft: PlayerDraft) => ({
     name: draft.name.trim(),
-    nickname: draft.nickname.trim() || undefined,
+    nickname: draft.nickname.trim(),
     avatarColor: draft.color,
 })

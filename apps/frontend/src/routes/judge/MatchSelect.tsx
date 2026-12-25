@@ -4,6 +4,7 @@ import http from '../../api/client'
 import { socket } from '../../socket/socket.client'
 import type { Match } from '@dart/shared'
 import { EVENTS } from '@dart/shared'
+import { serverMessage } from '../../api/serverMessage'
 import PageHeader from '../../components/ui/PageHeader'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import ThrowFirstDialog from '../../components/ui/ThrowFirstDialog'
@@ -16,6 +17,7 @@ export default function MatchSelect() {
     const [active, setActive] = useState<Match[]>([])
     const [claims, setClaims] = useState<Record<string, string>>({})
     const [busy, setBusy] = useState<string | null>(null)
+    const [error, setError] = useState('')
     const [confirmStart, setConfirmStart] = useState<Match | null>(null)
     const [confirmReset, setConfirmReset] = useState<Match | null>(null)
     const { getName } = usePlayers()
@@ -68,9 +70,12 @@ export default function MatchSelect() {
     async function resetMatch(match: Match) {
         setBusy(match._id)
         setConfirmReset(null)
+        setError('')
         try {
             await http.post(`/matches/${match._id}/reset`)
             await fetchMatches()
+        } catch (e) {
+            setError(serverMessage(e, 'Could not reset the match'))
         } finally {
             setBusy(null)
         }
@@ -92,6 +97,7 @@ export default function MatchSelect() {
         <div className="min-h-screen bg-bg text-fg">
             <PageHeader title="Select match" back="/" backLabel="Home" />
             <main className="max-w-lg mx-auto p-4 flex flex-col gap-6">
+                {error && <p className="text-danger" role="alert">{error}</p>}
                 {!hasPending && !hasActive && <p className="card p-8 text-center text-muted">No matches available right now</p>}
 
                 {hasPending && (

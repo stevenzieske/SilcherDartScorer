@@ -39,6 +39,7 @@ export default function App() {
                 <Route path="/stats/tournaments/:id" element={<TournamentStatsPage />} />
                 <Route path="/quick-match" element={<QuickMatchHub />} />
                 <Route path="/quick-match/new" element={<QuickMatchSetup />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
         </BrowserRouter>
     )

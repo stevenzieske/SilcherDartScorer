@@ -1,5 +1,5 @@
 import { z } from 'zod';
-export declare const CreateTournamentSchema: z.ZodObject<{
+export declare const CreateTournamentSchema: z.ZodEffects<z.ZodEffects<z.ZodObject<{
     name: z.ZodString;
     playerIds: z.ZodArray<z.ZodString, "many">;
     rules: z.ZodObject<{
@@ -31,6 +31,58 @@ export declare const CreateTournamentSchema: z.ZodObject<{
         matchesPerPlayer?: number | undefined;
     }>;
 }, "strip", z.ZodTypeAny, {
+    name: string;
+    playerIds: string[];
+    rules: {
+        startingScore: 301 | 501 | 701;
+        doubleIn: boolean;
+        doubleOut: boolean;
+        groupLegsToWin: number;
+        knockoutLegsToWin: number;
+        boardCount: number;
+        knockoutSize: 4 | 8;
+        matchesPerPlayer: number;
+    };
+}, {
+    name: string;
+    playerIds: string[];
+    rules: {
+        startingScore: 301 | 501 | 701;
+        doubleIn?: boolean | undefined;
+        doubleOut?: boolean | undefined;
+        groupLegsToWin?: number | undefined;
+        knockoutLegsToWin?: number | undefined;
+        boardCount?: number | undefined;
+        knockoutSize?: 4 | 8 | undefined;
+        matchesPerPlayer?: number | undefined;
+    };
+}>, {
+    name: string;
+    playerIds: string[];
+    rules: {
+        startingScore: 301 | 501 | 701;
+        doubleIn: boolean;
+        doubleOut: boolean;
+        groupLegsToWin: number;
+        knockoutLegsToWin: number;
+        boardCount: number;
+        knockoutSize: 4 | 8;
+        matchesPerPlayer: number;
+    };
+}, {
+    name: string;
+    playerIds: string[];
+    rules: {
+        startingScore: 301 | 501 | 701;
+        doubleIn?: boolean | undefined;
+        doubleOut?: boolean | undefined;
+        groupLegsToWin?: number | undefined;
+        knockoutLegsToWin?: number | undefined;
+        boardCount?: number | undefined;
+        knockoutSize?: 4 | 8 | undefined;
+        matchesPerPlayer?: number | undefined;
+    };
+}>, {
     name: string;
     playerIds: string[];
     rules: {

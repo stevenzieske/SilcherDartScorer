@@ -76,10 +76,13 @@ export function advanceBracket(
     winnerId: string,
     loserId: string,
     knockoutSize: 4 | 8,
+    playsFor: number | null = null,
 ): BracketRound[] {
     const cloned: BracketRound[] = JSON.parse(JSON.stringify(rounds))
 
-    const srcRound = cloned.find(r => r.roundNumber === completedRoundNumber && r.bracketSide === completedSide)
+    // Several matches can share a round and side (3rd, 5th and 7th place), so match the placement too
+    const srcRound = cloned.find(r => r.roundNumber === completedRoundNumber && r.bracketSide === completedSide
+        && (playsFor === null || r.slots.some(s => s.playsFor === playsFor)))
     if (srcRound) {
         const slot = srcRound.slots.find(s => s.slotIndex === completedSlotIndex)
         if (slot) { slot.winnerId = winnerId; slot.loserId = loserId }

@@ -2,10 +2,11 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { EventEmitter2 } from '@nestjs/event-emitter'
 import { InjectModel } from '@nestjs/mongoose'
 import { Model } from 'mongoose'
-import { TournamentPhase, TournamentStatus } from '@dart/shared'
+import { MatchStatus, TournamentPhase, TournamentStatus } from '@dart/shared'
 import type { BracketRound, CreateTournamentDto, LeagueStanding } from '@dart/shared'
 import { TournamentModel, TournamentDocument } from './tournament.schema'
 import { MatchesService } from '../matches/matches.service'
+import { createLock } from '../../common/lock'
 import { generateLeagueSchedule } from '../../core/scheduler/league-scheduler'
 import { generateKnockoutBracket } from '../../core/scheduler/knockout-generator'
 
@@ -17,6 +18,8 @@ export class TournamentsService {
         private readonly matchesService: MatchesService,
         private readonly eventEmitter: EventEmitter2,
     ) {}
+
+    private readonly lock = createLock()
 
     findAll(): Promise<TournamentDocument[]> {
         return this.tournamentModel.find().sort({ createdAt: -1 }).exec()
@@ -36,7 +39,16 @@ export class TournamentsService {
         }).save()
     }
 
-    async start(id: string): Promise<TournamentDocument> {
+    // Locked so a double click does not create every match twice
+    start(id: string): Promise<TournamentDocument> {
+        return this.lock(id, () => this.applyStart(id))
+    }
+
+    advanceToKnockout(id: string, knockoutLegsToWin?: number): Promise<TournamentDocument> {
+        return this.lock(id, () => this.applyAdvance(id, knockoutLegsToWin))
+    }
+
+    private async applyStart(id: string): Promise<TournamentDocument> {
         const tournament = await this.findOne(id)
         if (tournament.status !== TournamentStatus.Draft) {
             throw new BadRequestException('Tournament is not in Draft status')
@@ -84,7 +96,7 @@ export class TournamentsService {
         return tournament.save()
     }
 
-    async advanceToKnockout(id: string, knockoutLegsToWin?: number): Promise<TournamentDocument> {
+    private async applyAdvance(id: string, knockoutLegsToWin?: number): Promise<TournamentDocument> {
         const tournament = await this.findOne(id)
 
         if (tournament.status !== TournamentStatus.Active) {
@@ -92,6 +104,11 @@ export class TournamentsService {
         }
         if (tournament.phase !== TournamentPhase.League) {
             throw new BadRequestException('Tournament is not in league phase')
+        }
+
+        const matches = await this.matchesService.findAll(undefined, id)
+        if (matches.some(m => m.leagueRound !== null && m.status !== MatchStatus.Completed)) {
+            throw new BadRequestException('League matches are still open')
         }
 
         const knockoutSize = tournament.rules.knockoutSize

@@ -80,7 +80,7 @@ export default function TournamentView() {
                     setCelebratingMatches(prev => { const n = { ...prev }; delete n[state.matchId]; return n })
                     setAllMatches(prev => prev.map(m =>
                         m._id === state.matchId
-                            ? { ...m, status: MatchStatus.Completed, winnerId: state.winnerId ?? m.winnerId ?? null }
+                            ? { ...m, legsWon: state.legsWon, status: MatchStatus.Completed, winnerId: state.winnerId ?? m.winnerId ?? null }
                             : m
                     ))
                 }, 3300)
@@ -142,6 +142,7 @@ export default function TournamentView() {
         socket.on(EVENTS.MATCH_STARTED, handleMatchStarted)
         socket.on(EVENTS.MATCH_RESET, handleReset)
         socket.on(EVENTS.KNOCKOUT_BRACKET, handleKnockoutBracket)
+        socket.on(EVENTS.PHASE_CHANGED, handleKnockoutBracket)
         socket.on(EVENTS.TOURNAMENT_UPDATED, handleTournamentUpdated)
 
         return () => {
@@ -151,6 +152,7 @@ export default function TournamentView() {
             socket.off(EVENTS.MATCH_STARTED, handleMatchStarted)
             socket.off(EVENTS.MATCH_RESET, handleReset)
             socket.off(EVENTS.KNOCKOUT_BRACKET, handleKnockoutBracket)
+            socket.off(EVENTS.PHASE_CHANGED, handleKnockoutBracket)
             socket.off(EVENTS.TOURNAMENT_UPDATED, handleTournamentUpdated)
         }
     }, [tournamentId])

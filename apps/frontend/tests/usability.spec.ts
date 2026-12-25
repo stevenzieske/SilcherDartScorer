@@ -32,7 +32,8 @@ async function mockSocket(page: Page, claimOk = true) {
         })
         ws.send('0{"sid":"e","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}')
     })
-    return { emitted, drop: () => sockets[sockets.length - 1].close() }
+    const push = (event: string, data: unknown) => sockets[sockets.length - 1].send('42' + JSON.stringify([event, data]))
+    return { emitted, push, drop: () => sockets[sockets.length - 1].close() }
 }
 
 async function mockMatch(page: Page) {
@@ -115,4 +116,121 @@ test('a turn the server already has is not reported as lost', async ({ page }) =
 
     await expect(page.getByRole('button', { name: '20', exact: true })).toBeEnabled()
     await expect(page.getByRole('alert')).toBeHidden()
+})
+
+const otherState = { ...state, matchId: 'm2', currentLeg: { ...state.currentLeg, remaining: [77, 77] } }
+
+for (const [screen, url] of [['judge', '/judge/matches/m1'], ['spectator', '/spectator/tournaments/t1/matches/m1']]) {
+    test(`the ${screen} screen ignores updates of another match`, async ({ page }) => {
+        const socket = await mockSocket(page)
+        await mockMatch(page)
+        await page.goto(url)
+        await expect(page.getByText('501').first()).toBeVisible()
+        await expect.poll(() => socket.emitted).toContain('subscribe:match')
+
+        socket.push('match:state', { ...state, currentLeg: { ...state.currentLeg, remaining: [441, 501] } })
+        await expect(page.getByText('441')).toBeVisible()
+
+        socket.push('match:state', otherState)
+        socket.push('dart:in_progress', { matchId: 'm2', dartsThrown: [{ notation: 'T19', score: 57 }], runningRemaining: 20, remainingBefore: 77 })
+        await page.waitForTimeout(300)
+
+        await expect(page.getByText('441')).toBeVisible()
+        await expect(page.getByText('77')).toHaveCount(0)
+        await expect(page.getByText('T19', { exact: true })).toHaveCount(0)
+    })
+}
+
+test('a new match does not show the previous one while loading', async ({ page }) => {
+    await mockSocket(page)
+    await mockMatch(page)
+    await page.route(api('/matches/m1/state'), r => r.fulfill({ json: { ...state, status: 'match_complete', winnerId: 'p1' } }))
+    await page.route(api('/matches/m2'), r => r.fulfill({ json: { ...match, _id: 'm2' } }))
+    await page.route(api('/matches/m2/state'), () => {})
+    await page.goto('/judge/matches/m1')
+    await expect(page.getByText('wins the match')).toBeVisible()
+
+    await page.evaluate(() => { history.pushState({}, '', '/judge/matches/m2'); dispatchEvent(new PopStateEvent('popstate')) })
+
+    await expect(page.getByText('wins the match')).toBeHidden()
+})
+
+test('a late answer for the previous match does not replace the new one', async ({ page }) => {
+    await mockSocket(page)
+    await mockMatch(page)
+    let answerOld = async () => {}
+    await page.route(api('/matches/m1/state'), r => { answerOld = () => r.fulfill({ json: state }) })
+    await page.route(api('/matches/m2'), r => r.fulfill({ json: { ...match, _id: 'm2' } }))
+    await page.route(api('/matches/m2/state'), r => r.fulfill({ json: { ...state, matchId: 'm2', currentLeg: { ...state.currentLeg, remaining: [77, 88] } } }))
+    await page.goto('/judge/matches/m1')
+    await expect(page.getByText('Alice').first()).toBeVisible()
+    await page.evaluate(() => { history.pushState({}, '', '/judge/matches/m2'); dispatchEvent(new PopStateEvent('popstate')) })
+    await expect(page.getByText('77')).toBeVisible()
+
+    const delivered = page.waitForResponse(r => r.url().endsWith('/api/matches/m1/state'))
+    await answerOld()
+    await (await delivered).finished()
+    await page.waitForTimeout(200)
+
+    await expect(page.getByText('77')).toBeVisible()
+})
+
+test('with sets, the legs shown are those of the current set', async ({ page }) => {
+    await mockSocket(page)
+    await mockMatch(page)
+    await page.route(api('/matches/m1/state'), r => r.fulfill({
+        json: { ...state, rules: { ...rules, setsToWin: 2 }, legsWon: [3, 2], legsWonInSet: [1, 0], setsWon: [1, 1] },
+    }))
+    await page.goto('/judge/matches/m1')
+
+    await expect(page.getByText('1/2 legs')).toBeVisible()
+    await expect(page.getByText('3/2 legs')).toHaveCount(0)
+})
+
+async function mockTournament(page: Page, matches: unknown[]) {
+    await page.route(api('/players'), r => r.fulfill({ json: players }))
+    await page.route(api('/tournaments/t1'), r => r.fulfill({ json: {
+        _id: 't1', name: 'Cup', status: 'active', players: ['p1', 'p2'], standings: [], knockoutRounds: [], rules: { knockoutSize: 4 },
+    } }))
+    await page.route(url => url.pathname === '/api/matches', r => r.fulfill({ json: matches }))
+}
+
+test('a match finished live shows its score', async ({ page }) => {
+    const socket = await mockSocket(page)
+    await mockTournament(page, [{ ...match, leagueRound: 1 }])
+    await page.route(api('/matches/m1/state'), r => r.fulfill({ json: state }))
+    await page.goto('/spectator/tournaments/t1')
+    await expect(page.getByText('Live').first()).toBeVisible()
+    await expect.poll(() => socket.emitted).toContain('subscribe:match')
+
+    socket.push('match:state', { ...state, status: 'match_complete', winnerId: 'p1', legsWon: [2, 1] })
+
+    await expect(page.getByText('2–1')).toBeVisible({ timeout: 8000 })
+})
+
+test('the knockout matches appear without a reload', async ({ page }) => {
+    const socket = await mockSocket(page)
+    const matches: unknown[] = []
+    await mockTournament(page, matches)
+    await page.goto('/spectator/tournaments/t1')
+    await expect(page.getByText('No matches yet')).toBeVisible()
+    await expect.poll(() => socket.emitted).toContain('subscribe:tournament')
+
+    matches.push({ ...match, status: 'pending', leagueRound: null, roundName: 'Semi-Finals' })
+    socket.push('phase:changed', { phase: 'knockout', knockoutRounds: [] })
+
+    await expect(page.getByText('Semi-Finals')).toBeVisible()
+})
+
+test('a nickname can be removed', async ({ page }) => {
+    await page.route(api('/players'), r => r.fulfill({ json: [{ ...players[0], nickname: 'Ace' }] }))
+    let body: { nickname?: string } = {}
+    await page.route(api('/players/p1'), r => { body = r.request().postDataJSON(); return r.fulfill({ json: {} }) })
+    await page.goto('/admin/players')
+
+    await page.getByRole('button', { name: 'Edit' }).click()
+    await page.getByRole('dialog').getByLabel('Nickname (optional)').fill('')
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+
+    await expect.poll(() => body.nickname).toBe('')
 })

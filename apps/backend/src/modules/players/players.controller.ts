@@ -1,7 +1,9 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import { PlayersService } from "./players.service";
 import { AdminGuard } from "../auth/admin.guard";
-import { CreatePlayerDto } from "@dart/shared";
+import { CreatePlayerSchema, UpdatePlayerSchema } from "@dart/shared";
+import type { CreatePlayerDto } from "@dart/shared";
+import { ZodPipe } from "../../common/zod.pipe";
 
 @Controller('players')
 export class PlayersController {
@@ -18,13 +20,13 @@ export class PlayersController {
     }
 
     @Post()
-    create(@Body() body: CreatePlayerDto) {
+    create(@Body(new ZodPipe(CreatePlayerSchema)) body: CreatePlayerDto) {
         return this.playersService.create(body)
     }
 
     @Patch(':id')
     @UseGuards(AdminGuard)
-    update(@Param('id') id: string, @Body() body: Partial<CreatePlayerDto>) {
+    update(@Param('id') id: string, @Body(new ZodPipe(UpdatePlayerSchema)) body: Partial<CreatePlayerDto>) {
         return this.playersService.update(id, body)
     }
 

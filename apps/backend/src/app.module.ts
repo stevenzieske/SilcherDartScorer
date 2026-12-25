@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
+import { InputErrorFilter } from './common/input-error.filter';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { MongooseModule } from '@nestjs/mongoose';
@@ -37,5 +39,6 @@ import { BackupModule } from './modules/backup/backup.module';
     ],
 
     controllers: [HealthController],
+    providers: [{ provide: APP_FILTER, useClass: InputErrorFilter }],
 })
 export class AppModule { }
