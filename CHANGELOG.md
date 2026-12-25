@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Judges enter their name once per device. The spectator screens and the admin match list show who judges each match.
 - A turn of 180 bursts across the spectator screen.
 - A won leg is celebrated in its match card, a won match over the whole screen.
+- The card of a newly started match is animated in.
 - A judge's name leaves a running match when they leave it.
 - The admin can remove a match's judge.
 - Celebrations on the spectator screens play one after another.

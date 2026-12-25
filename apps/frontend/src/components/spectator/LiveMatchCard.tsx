@@ -3,23 +3,16 @@ import type { DartInProgressData, Match, MatchState } from '@dart/shared'
 import { CheckoutBar, playerStats } from '../ui/MatchBoard'
 import Celebration from './Celebration'
 
-export default function LiveMatchCard({ match, state, inProgress, legWin, label, getName, onOpen }: {
+export default function LiveMatchCard({ match, state, inProgress, legWin, isNew, label, getName, onOpen }: {
     match: Match
     state?: MatchState
     inProgress?: DartInProgressData
     legWin?: { playerId: string; score?: string }
+    isNew?: boolean
     label?: string
     getName: (id: string) => string
     onOpen: () => void
 }) {
-    if (legWin) {
-        return (
-            <div className="bg-surface rounded-[var(--radius-lg)] border-2 border-success overflow-hidden">
-                <Celebration winner={getName(legWin.playerId)} score={legWin.score ?? ''} />
-            </div>
-        )
-    }
-
     const currentIdx = state?.currentLeg.currentPlayerIndex ?? 0
     const legsWon = state?.legsWon ?? match.legsWon ?? [0, 0]
     const remaining = state?.currentLeg.remaining[currentIdx] ?? 0
@@ -31,9 +24,10 @@ export default function LiveMatchCard({ match, state, inProgress, legWin, label,
     )
 
     return (
-        <div onClick={onOpen}
-            className={`bg-surface rounded-[var(--radius-lg)] border cursor-pointer overflow-hidden transition-colors ${
-                label ? 'border-warning' : 'border-line hover:border-line-strong'}`}>
+        <div onClick={onOpen} data-testid={`live-card-${match._id}`}
+            className={`${isNew ? 'card-in ' : ''}relative bg-surface rounded-[var(--radius-lg)] border cursor-pointer overflow-hidden transition-colors ${
+                legWin ? 'border-success ring-1 ring-success' : label ? 'border-warning' : 'border-line hover:border-line-strong'}`}>
+            {legWin && <Celebration winner={getName(legWin.playerId)} score={legWin.score ?? ''} />}
             <div className="p-4 md:p-5">
                 {match.judgeName && <p className="text-xs text-muted text-center mb-2">Judge: {match.judgeName}</p>}
                 {(label || match.board) && (

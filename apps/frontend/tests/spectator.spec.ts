@@ -335,7 +335,7 @@ test('a won leg is shown in the match card, a won match over the whole screen', 
 
     socket.push('match:state', next)
 
-    await expect(page.getByTestId('leg-win')).toHaveCSS('position', 'relative')
+    await expect(page.getByTestId('leg-win')).toHaveCSS('position', 'absolute')
     socket.push('match:state', { ...next, status: 'match_complete', winnerId: 'p2', legsWon: [0, 2] })
     await expect(page.getByTestId('match-win')).toHaveCSS('position', 'fixed', { timeout: 5000 })
 })
@@ -429,3 +429,39 @@ for (const [screen, url] of [['overview', '/spectator/tournaments/t1'], ['match'
         await expect(page.getByTestId('one-eighty')).toHaveCount(0)
     })
 }
+
+for (const [screen, url, below] of [
+    ['overview', '/spectator/tournaments/t1', 'Knockout tree'],
+    ['match', '/spectator/tournaments/t1/matches/m1', 'Leg 1'],
+]) {
+    test(`the leg celebration does not move the ${screen} screen`, async ({ page }) => {
+        const socket = await mockSocket(page)
+        await mockTournament(page)
+        await page.goto(url)
+        await expect(page.getByText('441').first()).toBeVisible()
+        await expect.poll(() => socket.emitted).toContain('subscribe:match')
+        const mark = page.getByText(below, { exact: true }).last()
+        const before = await mark.boundingBox()
+
+        socket.push('match:state', { ...state, legsWon: [0, 1], previousLegs: [state.currentLeg],
+            currentLeg: { ...state.currentLeg, legNumber: 2, turns: [] } })
+
+        await expect(page.getByTestId('leg-win')).toBeVisible()
+        expect(await mark.boundingBox()).toEqual(before)
+    })
+}
+
+test('a match that starts is animated in, one already running is not', async ({ page }) => {
+    const socket = await mockSocket(page)
+    await mockTournament(page, {}, [match, { ...match, _id: 'm2', status: 'pending', players: ['p1', 'p2'] }])
+    await page.route(api('/matches/m2/state'), r => r.fulfill({ json: { ...state, matchId: 'm2' } }))
+    await page.goto('/spectator/tournaments/t1')
+    await expect(page.getByTestId('live-card-m1')).toBeVisible()
+    await expect.poll(() => socket.emitted).toContain('subscribe:match')
+    await expect(page.getByTestId('live-card-m1')).toHaveCSS('animation-name', 'none')
+
+    socket.push('match:started', { matchId: 'm2', tournamentId: 't1' })
+
+    await expect(page.getByTestId('live-card-m2')).toHaveCSS('animation-name', 'card-in')
+    await expect(page.getByTestId('live-card-m1')).toHaveCSS('animation-name', 'none')
+})

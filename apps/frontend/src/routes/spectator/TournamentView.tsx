@@ -30,6 +30,8 @@ export default function TournamentView() {
     // Finished matches that stay in the live list until their celebration is over
     const [finished, setFinished] = useState<Record<string, MatchState>>({})
     const show = useShows(s => s.queue[0])
+    // Started while this screen was open: their cards are animated in
+    const [started, setStarted] = useState<Set<string>>(new Set())
     const { play, drop } = useShows.getState()
 
     // An undo or a reset during the celebration must not be overwritten when it would have ended
@@ -116,6 +118,7 @@ export default function TournamentView() {
             setInProgressByMatch(prev => ({ ...prev, [data.matchId]: data }))
 
         const handleMatchStarted = ({ matchId }: { matchId: string; tournamentId: string }) => {
+            setStarted(prev => new Set(prev).add(matchId))
             setAllMatches(prev => prev.map(m =>
                 m._id === matchId ? { ...m, status: MatchStatus.Active } : m
             ))
@@ -225,7 +228,7 @@ export default function TournamentView() {
     const openMatch = (matchId: string) => tournamentId && navigate(`/spectator/tournaments/${tournamentId}/matches/${matchId}`)
 
     const liveCard = (m: Match) => (
-        <LiveMatchCard key={m._id} match={m} state={matchStates[m._id]} inProgress={inProgressByMatch[m._id]}
+        <LiveMatchCard key={m._id} match={m} isNew={started.has(m._id)} state={matchStates[m._id]} inProgress={inProgressByMatch[m._id]}
             legWin={show?.kind === 'leg' && show.matchId === m._id ? show : undefined} label={isKnockout(m) ? matchRoundLabel(m) : undefined}
             getName={getName} onOpen={() => openMatch(m._id)} />
     )

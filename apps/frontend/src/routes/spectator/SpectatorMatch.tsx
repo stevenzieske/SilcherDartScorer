@@ -122,7 +122,8 @@ export default function SpectatorMatch() {
 
             {match.judgeName && <p className="bg-surface text-xs text-muted text-center pt-2 shrink-0">Judge: {match.judgeName}</p>}
 
-            <div className="bg-surface border-b border-line p-3 shrink-0 flex gap-2">
+            <div className="relative bg-surface border-b border-line p-3 shrink-0 flex gap-2">
+                {legWin && <Celebration winner={getName(legWin.playerId)} score={legWin.score ?? ''} />}
                 {match.players.map((playerId, i) => (
                     <ScorePanel key={playerId} playerId={playerId} turns={turns} name={getName(playerId)}
                         score={getDisplayScore(i)} active={i === currentPlayerIndex}
@@ -139,12 +140,6 @@ export default function SpectatorMatch() {
             {/* Turn history */}
             <div className="flex-1 overflow-y-auto"
                 style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-                {legWin && (
-                    <div className="border-b border-line">
-                        <Celebration winner={getName(legWin.playerId)} score={legWin.score ?? ''} />
-                    </div>
-                )}
-
                 {matchState?.winnerId && (
                     <div className="py-5 text-center border-b border-line animate-slide-up">
                         <p className="text-muted mb-1">Winner</p>

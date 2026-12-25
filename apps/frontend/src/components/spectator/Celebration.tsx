@@ -1,9 +1,9 @@
 const COLORS = ['var(--accent)', 'var(--success)', 'var(--accent-contrast)']
 
-/** Confetti in the match card for a won leg. */
+/** Confetti for a won leg, laid over the scores so nothing on the screen moves. */
 export default function Celebration({ winner, score }: { winner: string; score: string }) {
     return (
-        <div data-testid="leg-win" role="status" className="relative overflow-hidden flex flex-col items-center justify-center gap-2 p-6 md:p-8 min-h-[200px] text-center">
+        <div data-testid="leg-win" role="status" className="absolute inset-0 z-10 overflow-hidden bg-surface flex flex-col items-center justify-center gap-1 p-2 text-center">
             <div aria-hidden className="absolute inset-0 pointer-events-none">
                 {Array.from({ length: 40 }, (_, i) => (
                     <span key={i} className="confetti" style={{

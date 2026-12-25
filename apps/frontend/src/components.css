@@ -147,3 +147,8 @@ dialog.modal::backdrop { background: var(--overlay); }
 .match-win .one-eighty-score { line-height: 1.2; font-size: min(20vw, 160px); }
 .match-win-label { line-height: 1.2; font-size: min(6vw, 32px); font-weight: 800; color: #ffc53d; animation: one-eighty-slam 0.5s ease-out 0.7s both; }
 @media (prefers-reduced-motion: reduce) { .match-win-label { animation: none; } }
+
+/* A match that has just started */
+.card-in { animation: card-in 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes card-in { 0% { opacity: 0; transform: scale(0.7) translateY(24px); box-shadow: 0 0 0 0 var(--accent); } 60% { opacity: 1; transform: none; box-shadow: 0 0 0 6px var(--accent); } 100% { opacity: 1; transform: none; box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .card-in { animation: none; } }
