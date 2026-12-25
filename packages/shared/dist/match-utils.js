@@ -6,6 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.scoreFromNotation = scoreFromNotation;
 exports.isDoubleNotation = isDoubleNotation;
 exports.isTurnTerminal = isTurnTerminal;
+exports.countTurns = countTurns;
 function scoreFromNotation(n) {
     if (n === 'MISS')
         return 0;
@@ -64,4 +65,8 @@ function isTurnTerminal(darts, startRemaining, doubleOut, doubleIn, startingScor
         rem = next;
     }
     return false;
+}
+/** Turns recorded in the whole match. */
+function countTurns(state) {
+    return [...state.previousLegs, state.currentLeg].reduce((sum, leg) => sum + leg.turns.length, 0);
 }

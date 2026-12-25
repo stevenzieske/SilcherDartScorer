@@ -1,3 +1,4 @@
+import type { MatchState } from './types/match-engine.types';
 export declare function scoreFromNotation(n: string): number;
 export declare function isDoubleNotation(n: string): boolean;
 /**
@@ -13,3 +14,5 @@ export declare function isDoubleNotation(n: string): boolean;
  * first double onward are simulated. If no double is hit, the turn can only end at 3 darts.
  */
 export declare function isTurnTerminal(darts: string[], startRemaining: number, doubleOut: boolean, doubleIn: boolean, startingScore: number): boolean;
+/** Turns recorded in the whole match. */
+export declare function countTurns(state: MatchState): number;

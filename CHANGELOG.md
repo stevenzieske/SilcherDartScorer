@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Deleting a player now asks first.
+- A re-sent turn is counted once: the server refuses a turn that does not follow the recorded ones (`409`, new `expectedTurn` field on the throw request).
+- A second judge can no longer take over a match that is being scored; their screen says so. A dropped old connection no longer releases the judge's new claim.
 - A turn that could not be sent keeps its darts and offers "Retry", without counting a turn twice if the server had already saved it.
 - After a dropped connection the app shows "Reconnecting…", subscribes again and reloads the screen's data.
 - **`darts.local` on Linux and Windows** — the proxy no longer shells out to macOS-only `dns-sd`; it answers mDNS itself (`multicast-dns`) with the LAN address only. Removed the unused `register-mdns.js`.

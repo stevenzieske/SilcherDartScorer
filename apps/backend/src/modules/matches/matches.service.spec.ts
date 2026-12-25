@@ -1,6 +1,6 @@
 import { Test } from '@nestjs/testing'
 import { getModelToken } from '@nestjs/mongoose'
-import { BadRequestException, NotFoundException } from '@nestjs/common'
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common'
 import { MatchesService } from './matches.service'
 import { MatchModel } from './match.schema'
 import { TournamentModel } from '../tournaments/tournament.schema'
@@ -145,10 +145,53 @@ describe('MatchesService', () => {
             return match
         }
 
+        const submit = (darts: string[], expectedTurn: number) =>
+            service.submitThrow('match1', 'judge1', darts,
+                DEFAULT_RULES.startingScore, DEFAULT_RULES.legsToWin, DEFAULT_RULES.doubleIn, DEFAULT_RULES.doubleOut, 0, expectedTurn)
+
+        /** An event log that keeps what is appended, like the database does. */
+        function liveLog(matchOverrides = {}) {
+            setupMatch(matchOverrides)
+            const log = [makeEventDoc({ sequence: 1, type: MatchEventType.MatchStarted })]
+            mockMatchEventsService.findAllForMatch.mockImplementation(async () => [...log])
+            mockMatchEventsService.append.mockImplementation(async (_m, legNumber, type, actorId, data) => {
+                log.push(makeEventDoc({ sequence: log.length + 1, legNumber, type, actorId, data }))
+                return {}
+            })
+            return log
+        }
+
+        it('counts a re-sent turn once', async () => {
+            const log = liveLog()
+            await submit(['20', '20', '20'], 0)
+            await expect(submit(['20', '20', '20'], 0)).rejects.toThrow(ConflictException)
+            expect(log).toHaveLength(2)
+        })
+
+        it('counts a turn once when both requests run at the same time', async () => {
+            const log = liveLog()
+            const results = await Promise.allSettled([submit(['20'], 0), submit(['20'], 0)])
+            expect(results.map(r => r.status)).toEqual(['fulfilled', 'rejected'])
+            expect(log).toHaveLength(2)
+        })
+
+        it('answers a re-sent match-winning turn with a conflict', async () => {
+            const log = liveLog()
+            log.push(makeEventDoc({
+                sequence: 2, type: MatchEventType.Throw, data: {
+                    playerId: 'p1', legNumber: 1, darts: [], turnScore: 461,
+                    remainingBefore: 501, remainingAfter: 40, isBust: false, isCheckout: false,
+                },
+            }))
+            setupMatch({ status: MatchStatus.Completed })
+            mockMatchEventsService.findAllForMatch.mockImplementation(async () => [...log])
+            await expect(submit(['D20'], 0)).rejects.toThrow(ConflictException)
+        })
+
         it('appends a Throw event for a normal turn', async () => {
             setupMatch()
             await service.submitThrow('match1', 'judge1', ['T20', 'T19', 'T18'],
-                DEFAULT_RULES.startingScore, DEFAULT_RULES.legsToWin, DEFAULT_RULES.doubleIn, DEFAULT_RULES.doubleOut, 0)
+                DEFAULT_RULES.startingScore, DEFAULT_RULES.legsToWin, DEFAULT_RULES.doubleIn, DEFAULT_RULES.doubleOut, 0, 0)
             expect(mockMatchEventsService.append).toHaveBeenCalledWith(
                 'match1', 1, MatchEventType.Throw, 'judge1', expect.any(Object)
             )
@@ -174,7 +217,7 @@ describe('MatchesService', () => {
             ])
             // Player 0 has 5 remaining, throws T20 (60) — busts
             await service.submitThrow('match1', 'judge1', ['T20'],
-                DEFAULT_RULES.startingScore, DEFAULT_RULES.legsToWin, DEFAULT_RULES.doubleIn, DEFAULT_RULES.doubleOut, 0)
+                DEFAULT_RULES.startingScore, DEFAULT_RULES.legsToWin, DEFAULT_RULES.doubleIn, DEFAULT_RULES.doubleOut, 0, 2)
             expect(mockMatchEventsService.append).toHaveBeenCalledWith(
                 'match1', 1, MatchEventType.Bust, 'judge1', expect.any(Object)
             )
@@ -199,7 +242,7 @@ describe('MatchesService', () => {
             ])
 
             await service.submitThrow('match1', 'judge1', ['D20'],
-                DEFAULT_RULES.startingScore, DEFAULT_RULES.legsToWin, DEFAULT_RULES.doubleIn, DEFAULT_RULES.doubleOut, 0)
+                DEFAULT_RULES.startingScore, DEFAULT_RULES.legsToWin, DEFAULT_RULES.doubleIn, DEFAULT_RULES.doubleOut, 0, 2)
 
             expect(mockMatchEventsService.append).toHaveBeenCalledWith(
                 'match1', 1, MatchEventType.Checkout, 'judge1', expect.any(Object)
@@ -258,7 +301,7 @@ describe('MatchesService', () => {
                 .mockResolvedValue(eventsWithCheckout)    // postLegState + final broadcast
 
             await service.submitThrow('match1', 'judge1', ['D20'],
-                DEFAULT_RULES.startingScore, DEFAULT_RULES.legsToWin, DEFAULT_RULES.doubleIn, DEFAULT_RULES.doubleOut, 0)
+                DEFAULT_RULES.startingScore, DEFAULT_RULES.legsToWin, DEFAULT_RULES.doubleIn, DEFAULT_RULES.doubleOut, 0, 2)
 
             expect(mockMatchEventsService.append).toHaveBeenCalledWith(
                 'match1', expect.any(Number), MatchEventType.MatchEnded, 'system', { winnerId: 'p2' }
@@ -271,7 +314,7 @@ describe('MatchesService', () => {
             setupMatch({ status: MatchStatus.Paused })
             await expect(
                 service.submitThrow('match1', 'judge1', ['T20'],
-                    DEFAULT_RULES.startingScore, DEFAULT_RULES.legsToWin, DEFAULT_RULES.doubleIn, DEFAULT_RULES.doubleOut, 0)
+                    DEFAULT_RULES.startingScore, DEFAULT_RULES.legsToWin, DEFAULT_RULES.doubleIn, DEFAULT_RULES.doubleOut, 0, 0)
             ).rejects.toThrow(BadRequestException)
         })
     })

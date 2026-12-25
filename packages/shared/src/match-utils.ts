@@ -2,6 +2,8 @@
 // Keep these in sync with match-engine.ts — they deliberately replicate
 // the same scoring logic so the frontend can simulate turns locally.
 
+import type { MatchState } from './types/match-engine.types'
+
 export function scoreFromNotation(n: string): number {
     if (n === 'MISS') return 0
     if (n === 'BULL') return 50
@@ -61,4 +63,9 @@ export function isTurnTerminal(
         rem = next
     }
     return false
+}
+
+/** Turns recorded in the whole match. */
+export function countTurns(state: MatchState): number {
+    return [...state.previousLegs, state.currentLeg].reduce((sum, leg) => sum + leg.turns.length, 0)
 }

@@ -9,12 +9,13 @@ const match = { _id: 'm1', status: 'active', players: ['p1', 'p2'], isQuickMatch
 const state = {
     matchId: 'm1', status: 'in_progress', rules, legsWon: [0, 0], setsWon: [0, 0],
     currentLeg: { legNumber: 1, currentPlayerIndex: 0, remaining: [501, 501], turns: [] },
+    previousLegs: [],
 }
 
 const api = (path: string) => (url: URL) => url.pathname === `/api${path}`
 
 /** Minimal Socket.IO server: records what the client emits and lets a test drop the connection. */
-async function mockSocket(page: Page) {
+async function mockSocket(page: Page, claimOk = true) {
     const sockets: WebSocketRoute[] = []
     const emitted: string[] = []
     await page.routeWebSocket(/socket\.io/, ws => {
@@ -22,7 +23,12 @@ async function mockSocket(page: Page) {
         ws.onMessage(msg => {
             const text = String(msg)
             if (text.startsWith('40')) ws.send('40{"sid":"s"}')
-            else if (text.startsWith('42')) emitted.push(JSON.parse(text.slice(2))[0])
+            else if (text.startsWith('42')) {
+                const [, ackId, json] = /^42(\d*)(.*)/.exec(text)!
+                const event = JSON.parse(json)[0]
+                emitted.push(event)
+                if (event === 'judge:claim') ws.send(`43${ackId}[{"ok":${claimOk}}]`)
+            }
         })
         ws.send('0{"sid":"e","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}')
     })
@@ -80,4 +86,33 @@ test('a dropped connection is shown and the match is subscribed again', async ({
     await expect.poll(() => count('subscribe:match')).toBe(2)
     await expect.poll(() => count('judge:claim')).toBe(2)
     await expect(page.getByText('Reconnecting')).toBeHidden()
+})
+
+test('a match another judge holds cannot be scored', async ({ page }) => {
+    await mockSocket(page, false)
+    await mockMatch(page)
+    await page.goto('/judge/matches/m1')
+
+    await expect(page.getByText('Another judge is scoring this match')).toBeVisible()
+    await expect(page.getByRole('button', { name: '20', exact: true })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
+})
+
+test('a turn the server already has is not reported as lost', async ({ page }) => {
+    await mockSocket(page)
+    await mockMatch(page)
+    let stored: string[] = []
+    await page.route(api('/matches/m1/state'), r => r.fulfill({ json: stored.length
+        ? { ...state, currentLeg: { ...state.currentLeg, turns: [{ playerId: 'p1', darts: stored.map(notation => ({ notation, score: 20 })), turnScore: 60 }] } }
+        : state }))
+    await page.route(api('/matches/m1/throw'), r => {
+        stored = r.request().postDataJSON().darts
+        return r.fulfill({ status: 409, json: {} })
+    })
+    await page.goto('/judge/matches/m1')
+
+    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '20', exact: true }).click()
+
+    await expect(page.getByRole('button', { name: '20', exact: true })).toBeEnabled()
+    await expect(page.getByRole('alert')).toBeHidden()
 })

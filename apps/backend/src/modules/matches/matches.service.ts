@@ -1,11 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import { InjectModel } from "@nestjs/mongoose";
 import { MatchDocument, MatchModel } from "./match.schema";
 import { TournamentDocument, TournamentModel } from "../tournaments/tournament.schema";
 import { Model } from "mongoose";
 import { MatchEventsService } from "../match-events/match-events.service";
-import { MatchEventType, MatchStatus, TournamentStatus } from "@dart/shared";
+import { countTurns, MatchEventType, MatchStatus, TournamentStatus } from "@dart/shared";
 import type { BracketRound, LeagueStanding, MatchRules, MatchState, TurnData } from "@dart/shared";
 import { computeTurn, rebuildMatchState } from "../../core/match-engine/match-engine";
 import { parseNotation } from "../../core/match-engine/dart-parser";
@@ -21,6 +21,16 @@ export class MatchesService {
         private readonly matchEventsService: MatchEventsService,
         private readonly eventEmitter: EventEmitter2,
     ) { }
+
+    // shortcut: in-process lock, move to a database transaction if a second backend instance ever runs
+    private readonly locks = new Map<string, Promise<unknown>>()
+
+    /** Runs the writes of one match one after another. */
+    private locked<T>(matchId: string, run: () => Promise<T>): Promise<T> {
+        const next = (this.locks.get(matchId) ?? Promise.resolve()).catch(() => {}).then(run)
+        this.locks.set(matchId, next)
+        return next
+    }
 
     async findAll(status?: string, tournamentId?: string, isQuickMatch?: boolean): Promise<MatchDocument[]> {
         const filter: Record<string, unknown> = {}
@@ -115,7 +125,7 @@ export class MatchesService {
         return match
     }
 
-    async submitThrow(
+    submitThrow(
         id: string,
         judgeId: string,
         notations: string[],
@@ -123,18 +133,35 @@ export class MatchesService {
         legsToWin: number,
         doubleIn: boolean,
         doubleOut: boolean,
-        setsToWin: number = 0,
+        setsToWin: number,
+        expectedTurn: number,
+    ): Promise<MatchDocument> {
+        return this.locked(id, () => this.applyThrow(id, judgeId, notations,
+            { startingScore, doubleIn, doubleOut, legsToWin, setsToWin }, expectedTurn))
+    }
+
+    private async applyThrow(
+        id: string,
+        judgeId: string,
+        notations: string[],
+        rules: MatchRules,
+        expectedTurn: number,
     ): Promise<MatchDocument> {
         const match = await this.findOne(id)
-        if (match.status !== MatchStatus.Active) {
-            throw new BadRequestException('Match is not active')
-        }
-
         const events = await this.matchEventsService.findAllForMatch(id)
-        const rules: MatchRules = { startingScore, doubleIn, doubleOut, legsToWin, setsToWin }
         const matchObj = { ...match.toObject(), _id: id }
         const eventObjs = events.map(e => ({ ...e.toObject(), _id: e._id.toString() }))
         const state = rebuildMatchState(matchObj, eventObjs, rules)
+
+        // A turn is recorded only as the turn its sender saw coming, so a re-sent request cannot count twice.
+        // Checked before the status: the first copy may have completed the match.
+        // shortcut: a copy delayed past an undo of that turn matches again; a stored turn id would close that
+        if (expectedTurn !== countTurns(state)) {
+            throw new ConflictException('This turn does not follow the recorded ones')
+        }
+        if (match.status !== MatchStatus.Active) {
+            throw new BadRequestException('Match is not active')
+        }
 
         const darts = notations.map(n => {
             const score = parseNotation(n)
@@ -210,7 +237,11 @@ export class MatchesService {
         return match
     }
 
-    async undo(id: string, rules: MatchRules): Promise<{ undoneNotations: string[] }> {
+    undo(id: string, rules: MatchRules): Promise<{ undoneNotations: string[] }> {
+        return this.locked(id, () => this.applyUndo(id, rules))
+    }
+
+    private async applyUndo(id: string, rules: MatchRules): Promise<{ undoneNotations: string[] }> {
         const match = await this.findOne(id)
         const deleted = await this.matchEventsService.deleteLastThrow(id)
         if (!deleted) throw new BadRequestException('Nothing to undo')
@@ -258,7 +289,11 @@ export class MatchesService {
         return { undoneNotations }
     }
 
-    async reset(id: string): Promise<MatchDocument> {
+    reset(id: string): Promise<MatchDocument> {
+        return this.locked(id, () => this.applyReset(id))
+    }
+
+    private async applyReset(id: string): Promise<MatchDocument> {
         const match = await this.findOne(id)
         const wasLeagueMatch = match.leagueRound !== null
         const tournamentId = match.tournamentId
