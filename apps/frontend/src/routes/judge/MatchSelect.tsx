@@ -25,7 +25,7 @@ export default function MatchSelect() {
     const { getName } = usePlayers()
     const judge = useJudge()
     const [renaming, setRenaming] = useState(false)
-    const needsName = !judge.name || !judge.pin || renaming
+    const needsName = !judge.signedIn || renaming
 
     async function fetchMatches() {
         const [pendingRes, activeRes] = await Promise.all([
@@ -106,7 +106,7 @@ export default function MatchSelect() {
             <main className="max-w-lg mx-auto p-4 flex flex-col gap-6">
                 {error && <p className="text-danger" role="alert">{error}</p>}
                 {needsName ? (
-                    <JudgeForm name={judge.name} pin={judge.pin} onSave={(name, pin) => { judge.save(name, pin); setRenaming(false) }} />
+                    <JudgeForm name={judge.name} pin={judge.pin} pinRequired={judge.pinRequired} onSave={(name, pin) => { judge.save(name, pin); setRenaming(false) }} />
                 ) : (
                     <p className="flex items-center justify-between gap-3 text-muted">
                         <span className="truncate">Judging as {judge.name}</span>

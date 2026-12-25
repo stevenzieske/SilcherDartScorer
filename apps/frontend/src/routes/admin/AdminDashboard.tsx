@@ -8,6 +8,7 @@ import PageHeader from '../../components/ui/PageHeader'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import TournamentStatusBadge from '../../components/ui/TournamentStatusBadge'
 import NetworkAccess from '../../components/spectator/NetworkAccess'
+import JudgeAccess from '../../components/admin/JudgeAccess'
 
 const NUKE_CONFIRM_WORD = 'DELETE'
 
@@ -126,6 +127,8 @@ export default function AdminDashboard() {
                 ))}
 
                 <NetworkAccess />
+
+                <JudgeAccess />
 
                 <section className="mt-6 pt-4 border-t border-line">
                     <h2 className="font-bold mb-3">Data</h2>

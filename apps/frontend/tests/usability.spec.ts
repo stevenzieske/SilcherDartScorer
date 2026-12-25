@@ -328,3 +328,40 @@ test('the judge sees the new board after an undo moved the match', async ({ page
 
     await expect(page.getByText('Board 2')).toBeVisible()
 })
+
+const settings = (page: Page, judgePinRequired: boolean) =>
+    page.route(api('/auth/settings'), r => r.fulfill({ json: { judgePinRequired } }))
+
+test('a judge gives only a name while the PIN is switched off', async ({ page }) => {
+    const socket = await mockSocket(page)
+    await settings(page, false)
+    await page.route(api('/players'), r => r.fulfill({ json: players }))
+    await page.route(api('/matches/m1'), r => r.fulfill({ json: match }))
+    await page.route(api('/matches/m1/state'), r => r.fulfill({ json: state }))
+    await page.goto('/judge/matches/m1')
+
+    await page.getByLabel('Your name').fill('Kim')
+    await expect(page.getByLabel('Judge PIN')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Continue' }).click()
+
+    await expect.poll(() => socket.claims.map(c => c.judgeName)).toEqual(['Kim'])
+    await expect(page.getByRole('button', { name: '20', exact: true })).toBeVisible()
+})
+
+test('the admin switches the judge PIN off', async ({ page }) => {
+    let required = true
+    await page.route(api('/tournaments'), r => r.fulfill({ json: [] }))
+    await page.route(api('/auth/settings'), r => {
+        if (r.request().method() === 'PATCH') required = r.request().postDataJSON().judgePinRequired
+        return r.fulfill({ json: { judgePinRequired: required } })
+    })
+    await page.goto('/admin')
+    const toggle = page.getByRole('switch', { name: 'Judges need a PIN' })
+    await expect(toggle).toHaveAttribute('aria-checked', 'true')
+
+    await toggle.click()
+
+    await expect(toggle).toHaveAttribute('aria-checked', 'false')
+    await expect(page.getByText('anyone on your network can')).toBeVisible()
+    expect(required).toBe(false)
+})

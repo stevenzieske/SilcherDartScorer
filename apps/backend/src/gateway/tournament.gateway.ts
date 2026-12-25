@@ -5,6 +5,7 @@ import { ConnectedSocket, MessageBody, OnGatewayDisconnect, OnGatewayInit, Subsc
 import { Model } from "mongoose";
 import { Server, Socket } from 'socket.io'
 import { clientIp, PinService } from "../modules/auth/pin.service";
+import { JudgePinSetting } from "../modules/auth/judge-pin.setting";
 import { MatchEventsService } from "../modules/match-events/match-events.service";
 import { MatchDocument, MatchModel } from "../modules/matches/match.schema";
 import type { DartInProgressData, DartThrow } from "@dart/shared";
@@ -24,6 +25,7 @@ export class TournamentGateway implements OnGatewayInit, OnGatewayDisconnect {
         private readonly matchModel: Model<MatchDocument>,
         private readonly matchEventsService: MatchEventsService,
         private readonly pins: PinService,
+        private readonly judgePin: JudgePinSetting,
     ) { }
 
     /** Quick matches score without a PIN; remembered, so their darts stay in order. */
@@ -65,13 +67,15 @@ export class TournamentGateway implements OnGatewayInit, OnGatewayDisconnect {
         @MessageBody() data: { matchId: string; judgeId: string; judgeName?: string; pin?: string },
         @ConnectedSocket() client: Socket,
     ): { ok: boolean; reason?: 'pin' | 'locked' } {
-        // Only tournament matches are claimed. The role stays with the connection, for its darts
-        try {
-            client.data.role = this.pins.role(data.pin, clientIp(client.handshake.headers, client.handshake.address))
-        } catch {
-            return { ok: false, reason: 'locked' }
+        if (this.judgePin.required) {
+            // Only tournament matches are claimed. The role stays with the connection, for its darts
+            try {
+                client.data.role = this.pins.role(data.pin, clientIp(client.handshake.headers, client.handshake.address))
+            } catch {
+                return { ok: false, reason: 'locked' }
+            }
+            if (!client.data.role) return { ok: false, reason: 'pin' }
         }
-        if (!client.data.role) return { ok: false, reason: 'pin' }
 
         const holder = claims.get(data.matchId)
         if (holder && holder.judgeId !== data.judgeId) return { ok: false }
@@ -134,7 +138,7 @@ export class TournamentGateway implements OnGatewayInit, OnGatewayDisconnect {
     ): void | Promise<void> {
         const { matchId } = data
         if (typeof matchId !== 'string') return
-        if (client.data.role || this.quickMatches.has(matchId)) return this.showDarts(data)
+        if (!this.judgePin.required || client.data.role || this.quickMatches.has(matchId)) return this.showDarts(data)
         return this.matchModel.exists({ _id: matchId, isQuickMatch: true }).then(quick => {
             if (!quick) return
             this.quickMatches.add(matchId)

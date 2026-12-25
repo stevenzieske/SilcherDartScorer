@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A turn of 180 bursts across the spectator screen.
 - Scoring tournament matches needs a judge PIN; wrong PINs are limited per device. `pnpm start` creates the PINs and refuses `1234`.
 - Automatic backups in `backups/`.
+- The admin can switch the judge PIN off.
 - `pnpm start` runs a built app; MongoDB is pinned to 9.0.9.
 - Matches are assigned to boards. Ties in the standings are decided by the direct matches, then the average.
 - The network access hint shows the firewall commands to open the port and to close it again.

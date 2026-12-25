@@ -43,7 +43,7 @@ export default function JudgeMatch() {
     // Set while another judge holds this match
     const [refused, setRefused] = useState(false)
     const judge = useJudge()
-    const signedIn = !!judge.name && !!judge.pin
+    const { signedIn } = judge
     const { getName } = usePlayers()
     const playerScrollRef = useRef<HTMLDivElement>(null)
     const playerPanelRefs = useRef<(HTMLDivElement | null)[]>([])
@@ -73,7 +73,7 @@ export default function JudgeMatch() {
             claim()
             return () => { socket.emit(EVENTS.JUDGE_RELEASE_MATCH, { matchId: id! }) }
         }
-    }, [id, match?.isQuickMatch, judge.name, judge.pin])
+    }, [id, match?.isQuickMatch, signedIn, judge.name, judge.pin])
 
 
     const leg = matchState?.currentLeg
@@ -194,7 +194,7 @@ export default function JudgeMatch() {
     if (!match.isQuickMatch && !signedIn) return (
         <div className="min-h-screen bg-bg text-fg">
             <PageHeader title="Judge a match" back="/judge" backLabel="Match list" />
-            <main className="max-w-lg mx-auto p-4"><JudgeForm name={judge.name} pin={judge.pin} onSave={judge.save} /></main>
+            <main className="max-w-lg mx-auto p-4"><JudgeForm name={judge.name} pin={judge.pin} pinRequired={judge.pinRequired} onSave={judge.save} /></main>
         </div>
     )
 

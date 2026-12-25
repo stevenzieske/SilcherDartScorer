@@ -15,7 +15,7 @@ describe('TournamentGateway judge claims', () => {
 
     beforeEach(() => {
         emit = jest.fn()
-        gateway = new TournamentGateway({} as never, {} as never, pins)
+        gateway = new TournamentGateway({} as never, {} as never, pins, { required: true } as never)
         gateway.server = { to: () => ({ emit }) } as unknown as Server
     })
 
@@ -73,7 +73,7 @@ describe('TournamentGateway judge names', () => {
     beforeEach(() => {
         emit = jest.fn()
         update = jest.fn().mockReturnValue({ exec: () => Promise.resolve({ tournamentId: 't1' }) })
-        gateway = new TournamentGateway({ findOneAndUpdate: update } as never, {} as never, pins)
+        gateway = new TournamentGateway({ findOneAndUpdate: update } as never, {} as never, pins, { required: true } as never)
         gateway.server = { to: () => ({ emit }) } as unknown as Server
     })
     afterEach(() => gateway.handleDisconnect(client))
@@ -98,12 +98,13 @@ describe('TournamentGateway without the judge PIN', () => {
     let gateway: TournamentGateway
     let emit: jest.Mock
     let quick: boolean
+    const judging = { required: true }
     const client = () => ({ id: 'x', data: {}, handshake: { headers: {} } }) as unknown as Socket
     const dart = { matchId: 'm1', darts: [{ notation: 'T20', score: 60 }], playerId: 'p', remainingBefore: 501 }
 
     beforeEach(() => {
         emit = jest.fn()
-        gateway = new TournamentGateway({ exists: () => Promise.resolve(quick ? { _id: 'm1' } : null) } as never, {} as never, pins)
+        gateway = new TournamentGateway({ exists: () => Promise.resolve(quick ? { _id: 'm1' } : null) } as never, {} as never, pins, judging as never)
         gateway.server = { to: () => ({ emit }) } as unknown as Server
     })
 
@@ -119,5 +120,15 @@ describe('TournamentGateway without the judge PIN', () => {
         quick = true
         await gateway.handleDartThrown(dart, client())
         expect(emit).toHaveBeenCalledWith(EVENTS.DART_IN_PROGRESS, expect.objectContaining({ matchId: 'm1' }))
+    })
+
+    it('takes anyone while the admin has switched the PIN off', async () => {
+        quick = false
+        judging.required = false
+        expect(gateway.handleJudgeClaim({ matchId: 'm1', judgeId: 'free' }, client())).toEqual({ ok: true })
+        await gateway.handleDartThrown(dart, client())
+        expect(emit).toHaveBeenCalledWith(EVENTS.DART_IN_PROGRESS, expect.objectContaining({ matchId: 'm1' }))
+        judging.required = true
+        gateway.handleDisconnect(client())
     })
 })

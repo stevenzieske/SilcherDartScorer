@@ -3,12 +3,14 @@ import axios from 'axios'
 import { serverMessage } from '../../api/serverMessage'
 
 /** Asks for the judge's name, and for the PIN while none is stored. */
-export default function JudgeForm({ name, pin, onSave }: { name: string; pin: string; onSave: (name: string, pin: string) => void }) {
+export default function JudgeForm({ name, pin, pinRequired, onSave }: {
+    name: string; pin: string; pinRequired: boolean; onSave: (name: string, pin: string) => void
+}) {
     const [value, setValue] = useState(name)
     const [entered, setEntered] = useState('')
     const [error, setError] = useState('')
-    const needsPin = !pin
-    const complete = value.trim() && (pin || entered.trim())
+    const needsPin = pinRequired && !pin
+    const complete = value.trim() && (!needsPin || entered.trim())
 
     async function submit(e: FormEvent) {
         e.preventDefault()

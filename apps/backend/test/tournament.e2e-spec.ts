@@ -264,6 +264,22 @@ describe('matchmaking and operation', () => {
     await start(judge, 'table').expect(201);
   });
 
+  it('lets the admin switch the judge PIN off and on', async () => {
+    const { id } = await createTournament(4);
+    const [match] = await matches(id);
+    const toggle = (judgePinRequired: unknown, auth: object) => http().patch('/auth/settings').set(auth).send({ judgePinRequired });
+
+    await toggle(false, judge).expect(401);
+    await toggle('no', admin).expect(400);
+    await toggle(false, admin).expect(200);
+    expect((await http().get('/auth/settings').expect(200)).body).toEqual({ judgePinRequired: false });
+    await http().post(`/matches/${match._id}/start`).send({ startingPlayerIndex: 0 }).expect(201);
+    await http().patch(`/matches/${match._id}/pause`).expect(401);
+
+    await toggle(true, admin).expect(200);
+    await http().post(`/matches/${match._id}/reset`).expect(401);
+  });
+
   it('gives running matches their own board and frees it again', async () => {
     const { id } = await createTournament(6);
     const all = await matches(id) as (Match & { board: number | null })[];

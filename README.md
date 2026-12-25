@@ -161,6 +161,8 @@ The host proxy reads these from the shell (`PORT=8080 pnpm start`):
 | `MDNS_HOST` | `darts` | mDNS hostname (advertised as `<name>.local`). The QR code uses the IP address instead |
 | `UPSTREAM` | `http://127.0.0.1:8880` (`pnpm start`), `:5173` (`pnpm dev`) | Where the proxy forwards to |
 
+> **Judge PIN off**: **Admin → Judges** can switch the judge PIN off. Then anyone on the network can start, score, undo and reset matches. The setting is kept until switched on again.
+>
 > **Security note**: PINs travel over plain HTTP, so they keep out guests, not someone who records the network traffic. After 10 wrong PINs a device is refused for five minutes; devices behind one extra router count as one. Quick matches and creating players need no PIN. MongoDB (no password) and the backend listen on this machine only; other devices go through the proxy.
 
 ---
@@ -569,6 +571,7 @@ All routes are prefixed with `/api` by the Vite server, which forwards them to t
 |--------|------|-------|-------------|
 | `GET` | `/auth/verify` | Admin | Verify PIN; returns `{ok: true}` |
 | `GET` | `/auth/judge` | Judge or admin | Verify a PIN. Starting, throwing, undoing and resetting a tournament match need one too |
+| `GET` `PATCH` | `/auth/settings` | Public / Admin | `{judgePinRequired}`: whether judges need a PIN |
 
 ### Players
 
