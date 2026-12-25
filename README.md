@@ -141,7 +141,7 @@ The proxy answers mDNS queries for `darts.local` itself (pure Node, no `dns-sd` 
 
 - **Port 80** needs privileges on Linux and macOS. Either start on another port (`PORT=8080 pnpm start`, then use `http://darts.local:8080`) or allow it once on Linux: `sudo sysctl net.ipv4.ip_unprivileged_port_start=80`.
 - **Android** often cannot resolve `.local` names. Use the IP address, or add a DNS entry (for example `darts.lan`) in your router or Pi-hole, with a fixed DHCP lease for the host.
-- A firewall on the host must allow the proxy port.
+- A firewall on the host must allow the proxy port. **Admin → Network access** shows the `ufw` commands to allow it and to remove the rule again.
 
 ---
 

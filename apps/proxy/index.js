@@ -38,8 +38,9 @@ const server = http.createServer((req, res) => {
 
     // Answered here: only the host knows its network and who reaches it
     const lanIp = getLanIp()
+    const subnet = findLan(os.networkInterfaces())?.cidr ?? null
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-    res.end(JSON.stringify({ lanIp, port: PORT, seenRemote: lanIp !== null && seenOnIp === lanIp }))
+    res.end(JSON.stringify({ lanIp, subnet, port: PORT, seenRemote: lanIp !== null && seenOnIp === lanIp }))
 })
 
 server.on('connection', socket => {

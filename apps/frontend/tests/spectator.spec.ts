@@ -116,7 +116,7 @@ test('the tree shows the result of a played knockout match', async ({ page }) =>
 
 const mockStatus = (page: Page, status: object | null) => page.route('**/proxy-status', r =>
     status ? r.fulfill({ json: status }) : r.fulfill({ contentType: 'text/html', body: '<html></html>' }))
-const seen = { lanIp: '10.0.0.5', port: 8080, seenRemote: true }
+const seen = { lanIp: '10.0.0.5', subnet: '10.0.0.5/24', port: 8080, seenRemote: true }
 
 test.describe('join code', () => {
     test.use({ viewport: { width: 1280, height: 800 } })
@@ -151,6 +151,20 @@ for (const [status, message] of [
         await page.goto('/admin')
 
         await expect(page.getByTestId('network-access')).toContainText(message)
+    })
+}
+
+for (const seenRemote of [false, true]) {
+    test(`the admin page shows how to open and close the firewall (${seenRemote ? 'available' : 'not reached'})`, async ({ page }) => {
+        await page.route(api('/tournaments'), r => r.fulfill({ json: [] }))
+        await mockStatus(page, { ...seen, seenRemote })
+        await page.goto('/admin')
+
+        const rule = 'from 10.0.0.5/24 to any port 8080 proto tcp'
+        const hint = page.getByTestId('network-access')
+        if (seenRemote) await hint.getByText('Close the firewall again').click()
+        else await expect(hint.getByText(`sudo ufw allow ${rule}`)).toBeVisible()
+        await expect(hint.getByText(`sudo ufw delete allow ${rule}`)).toBeVisible()
     })
 }
 

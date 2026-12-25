@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 /** What the host proxy knows about the network. It serves this itself, outside /api. */
 export interface NetworkStatus {
     lanIp: string | null
+    /** The host's address with its prefix length, e.g. 10.0.0.5/24 */
+    subnet: string | null
     port: number
     seenRemote: boolean
 }

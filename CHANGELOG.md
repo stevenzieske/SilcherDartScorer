@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The network access hint shows the firewall commands to open the port and to close it again.
 - **Spectator screen**: a knockout tree with results, a winner celebration, darts and average on live cards, and a clear marker for whose turn it is. The throws of a match are shown in one column per player.
 - **Network access** in the admin area: whether other devices can open the app, and what to try if not. The QR code is shown only once another device in the network has reached the app, and links to the IP address and port.
 
