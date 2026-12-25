@@ -73,7 +73,9 @@ export interface ClientToServerEvents {
     [EVENTS.JUDGE_CLAIM_MATCH]: (data: {
         matchId: string;
         judgeId: string;
-    }) => void;
+    }, ack?: (res: {
+        ok: boolean;
+    }) => void) => void;
     [EVENTS.JUDGE_RELEASE_MATCH]: (data: {
         matchId: string;
     }) => void;

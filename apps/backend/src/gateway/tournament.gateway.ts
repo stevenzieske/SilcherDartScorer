@@ -10,8 +10,7 @@ import type { DartInProgressData, DartThrow } from "@dart/shared";
 import { EVENTS } from "@dart/shared";
 
 const dartBuffer = new Map<string, DartInProgressData>()
-const claimedMatches = new Map<string, string>()  // matchId → judgeId
-const socketClaims = new Map<string, string>()     // socketId → matchId
+const claims = new Map<string, { judgeId: string; socketId: string }>()  // by matchId
 
 @Injectable()
 @WebSocketGateway({ cors: true })
@@ -30,12 +29,7 @@ export class TournamentGateway implements OnGatewayInit, OnGatewayDisconnect {
     }
 
     handleDisconnect(client: Socket) {
-        const matchId = socketClaims.get(client.id)
-        if (matchId) {
-            claimedMatches.delete(matchId)
-            socketClaims.delete(client.id)
-            this.server.to('judges:lobby').emit(EVENTS.JUDGE_CLAIMS_UPDATED, Object.fromEntries(claimedMatches))
-        }
+        if (this.releaseClaims(client.id)) this.broadcastClaims()
     }
 
     @SubscribeMessage(EVENTS.SUBSCRIBE_TOURNAMENT)
@@ -58,21 +52,22 @@ export class TournamentGateway implements OnGatewayInit, OnGatewayDisconnect {
     @SubscribeMessage(EVENTS.SUBSCRIBE_JUDGES)
     subscribeJudges(@ConnectedSocket() client: Socket) {
         client.join('judges:lobby')
-        client.emit(EVENTS.JUDGE_CLAIMS_UPDATED, Object.fromEntries(claimedMatches))
+        client.emit(EVENTS.JUDGE_CLAIMS_UPDATED, this.claimedBy())
     }
 
     @SubscribeMessage(EVENTS.JUDGE_CLAIM_MATCH)
     handleJudgeClaim(
         @MessageBody() data: { matchId: string; judgeId: string },
         @ConnectedSocket() client: Socket,
-    ) {
-        // Release any previous claim this socket held
-        const prev = socketClaims.get(client.id)
-        if (prev) claimedMatches.delete(prev)
+    ): { ok: boolean } {
+        const holder = claims.get(data.matchId)
+        if (holder && holder.judgeId !== data.judgeId) return { ok: false }
 
-        claimedMatches.set(data.matchId, data.judgeId)
-        socketClaims.set(client.id, data.matchId)
-        this.server.to('judges:lobby').emit(EVENTS.JUDGE_CLAIMS_UPDATED, Object.fromEntries(claimedMatches))
+        // A socket holds one match; the same judge on a new socket takes the claim with them
+        this.releaseClaims(client.id)
+        claims.set(data.matchId, { judgeId: data.judgeId, socketId: client.id })
+        this.broadcastClaims()
+        return { ok: true }
     }
 
     @SubscribeMessage(EVENTS.JUDGE_RELEASE_MATCH)
@@ -80,9 +75,26 @@ export class TournamentGateway implements OnGatewayInit, OnGatewayDisconnect {
         @MessageBody() data: { matchId: string },
         @ConnectedSocket() client: Socket,
     ) {
-        claimedMatches.delete(data.matchId)
-        socketClaims.delete(client.id)
-        this.server.to('judges:lobby').emit(EVENTS.JUDGE_CLAIMS_UPDATED, Object.fromEntries(claimedMatches))
+        if (claims.get(data.matchId)?.socketId !== client.id) return
+        claims.delete(data.matchId)
+        this.broadcastClaims()
+    }
+
+    private releaseClaims(socketId: string): boolean {
+        let released = false
+        for (const [matchId, claim] of claims) {
+            if (claim.socketId === socketId) released = claims.delete(matchId)
+        }
+        return released
+    }
+
+    /** matchId → judgeId, as the clients see it */
+    private claimedBy() {
+        return Object.fromEntries([...claims].map(([matchId, claim]) => [matchId, claim.judgeId]))
+    }
+
+    private broadcastClaims() {
+        this.server.to('judges:lobby').emit(EVENTS.JUDGE_CLAIMS_UPDATED, this.claimedBy())
     }
 
     @SubscribeMessage(EVENTS.DART_THROWN)

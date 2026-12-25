@@ -597,7 +597,7 @@ All routes are prefixed with `/api` (via the Vite reverse proxy in development, 
 | `GET` | `/matches/:id` | — | — | Get match document |
 | `GET` | `/matches/:id/state` | — | — | Rebuild and return MatchState |
 | `POST` | `/matches/:id/start` | — | `{startingPlayerIndex?: 0\|1}` | Start a pending match |
-| `POST` | `/matches/:id/throw` | — | `{judgeId, darts[], ...rules}` | Submit a turn |
+| `POST` | `/matches/:id/throw` | — | `{judgeId, darts[], expectedTurn, ...rules}` | Submit a turn; `409` if a turn is already recorded in its place |
 | `POST` | `/matches/:id/undo` | — | `{...rules}` | Undo last throw |
 | `PATCH` | `/matches/:id/pause` | Admin | — | Pause match |
 | `PATCH` | `/matches/:id/resume` | Admin | — | Resume match |
@@ -608,6 +608,7 @@ All routes are prefixed with `/api` (via the Vite reverse proxy in development, 
 {
   "judgeId": "judge-abc123",
   "darts": ["T20", "T20", "D20"],
+  "expectedTurn": 4,          // turns recorded in the match before this one
   "startingScore": 501,
   "doubleIn": false,
   "doubleOut": true,
@@ -651,8 +652,8 @@ The WebSocket gateway runs on the same port as the HTTP server (multiplexed by s
 | Event | Payload | Description |
 |-------|---------|-------------|
 | `dart:thrown` | `{matchId, darts: DartThrow[], playerId, remainingBefore}` | Broadcast current turn in progress to spectators |
-| `judge:claim` | `{matchId, judgeId}` | Claim exclusive judging rights |
-| `judge:release` | `{matchId}` | Release claim |
+| `judge:claim` | `{matchId, judgeId}` | Claim exclusive judging rights; acknowledged with `{ok}`, `false` while another judge holds the match |
+| `judge:release` | `{matchId}` | Release this socket's claim |
 
 ### State updates (Server → Client)
 

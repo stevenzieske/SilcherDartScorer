@@ -65,6 +65,7 @@ export class MatchesController {
         doubleIn: boolean
         doubleOut: boolean
         setsToWin?: number
+        expectedTurn: number
     }) {
         return this.matchesService.submitThrow(
             id,
@@ -75,6 +76,7 @@ export class MatchesController {
             body.doubleIn,
             body.doubleOut,
             body.setsToWin ?? 0,
+            body.expectedTurn,
         )
     }
 

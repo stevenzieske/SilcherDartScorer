@@ -54,6 +54,6 @@ export interface ClientToServerEvents {
   [EVENTS.SUBSCRIBE_BOARD]:      (board: number) => void
   [EVENTS.SUBSCRIBE_JUDGES]:     () => void
   [EVENTS.DART_THROWN]:          (data: { matchId: string; darts: DartThrow[]; playerId: string; remainingBefore: number }) => void
-  [EVENTS.JUDGE_CLAIM_MATCH]:    (data: { matchId: string; judgeId: string }) => void
+  [EVENTS.JUDGE_CLAIM_MATCH]:    (data: { matchId: string; judgeId: string }, ack?: (res: { ok: boolean }) => void) => void
   [EVENTS.JUDGE_RELEASE_MATCH]:  (data: { matchId: string }) => void
 }

@@ -4,7 +4,7 @@ import http from '../../api/client'
 import { useMatchStore } from '../../stores/match.store'
 import { useMatchSocket } from '../../socket/useMatchSocket'
 import { socket } from '../../socket/socket.client'
-import { EVENTS, buildCheckoutDisplay, scoreFromNotation, isDoubleNotation, isTurnTerminal as isTurnTerminalShared } from '@dart/shared'
+import { EVENTS, buildCheckoutDisplay, scoreFromNotation, countTurns, isDoubleNotation, isTurnTerminal as isTurnTerminalShared } from '@dart/shared'
 import type { Match, MatchState } from '@dart/shared'
 import PageHeader from '../../components/ui/PageHeader'
 import { CheckoutBar, DartSlots, ScorePanel } from '../../components/ui/MatchBoard'
@@ -32,15 +32,21 @@ export default function JudgeMatch() {
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState('')
     // Set while a turn could not be sent: the match as it was then
-    const [unsent, setUnsent] = useState<{ before: string | null } | null>(null)
+    const [unsent, setUnsent] = useState<{ before: string | null; turn: number } | null>(null)
+    // Set while another judge holds this match
+    const [refused, setRefused] = useState(false)
     const { getName } = usePlayers()
     const playerScrollRef = useRef<HTMLDivElement>(null)
     const playerPanelRefs = useRef<(HTMLDivElement | null)[]>([])
 
     useMatchSocket(id!)
 
+    function claim() {
+        socket.emit(EVENTS.JUDGE_CLAIM_MATCH, { matchId: id!, judgeId: JUDGE_ID }, res => setRefused(!res.ok))
+    }
+
     useOnReconnect(() => {
-        if (match && !match.isQuickMatch) socket.emit(EVENTS.JUDGE_CLAIM_MATCH, { matchId: id!, judgeId: JUDGE_ID })
+        if (match && !match.isQuickMatch) claim()
     })
 
     useEffect(() => {
@@ -51,7 +57,7 @@ export default function JudgeMatch() {
     useEffect(() => {
         if (!match) return
         if (!match.isQuickMatch) {
-            socket.emit(EVENTS.JUDGE_CLAIM_MATCH, { matchId: id!, judgeId: JUDGE_ID })
+            claim()
             return () => { socket.emit(EVENTS.JUDGE_RELEASE_MATCH, { matchId: id! }) }
         }
     }, [id, match?.isQuickMatch])
@@ -90,16 +96,27 @@ export default function JudgeMatch() {
         setPendingDarts([])
     }
 
-    async function submitTurn(darts: string[]) {
+    async function submitTurn(darts: string[], turn = matchState ? countTurns(matchState) : 0) {
         setSubmitting(true)
         setError('')
         setUnsent(null)
         const before = turnKey(matchState)
         try {
-            await http.post(`/matches/${id}/throw`, { judgeId: JUDGE_ID, darts, ...rules })
+            await http.post(`/matches/${id}/throw`, { judgeId: JUDGE_ID, darts, expectedTurn: turn, ...rules })
             setPendingDarts([])
-        } catch {
-            setUnsent({ before })
+        } catch (e) {
+            try {
+                if ((e as { response?: { status: number } }).response?.status !== 409) throw e
+                // The server has a turn here already: either this one, sent before, or someone else's
+                const fresh = await fetchState()
+                const saved = [...fresh.previousLegs, fresh.currentLeg].flatMap(l => l.turns)[turn]
+                setPendingDarts([])
+                if (saved?.darts.map(d => d.notation).join() !== darts.join()) {
+                    setError('The match changed. Check the score and enter the turn again')
+                }
+            } catch {
+                setUnsent({ before, turn })
+            }
         } finally {
             setSubmitting(false)
         }
@@ -117,25 +134,19 @@ export default function JudgeMatch() {
         }
     }
 
+    async function fetchState() {
+        const { data } = await http.get<MatchState>(`/matches/${id}/state`)
+        useMatchStore.setState({ matchState: data, inProgress: null })
+        return data
+    }
+
     // A request can fail after the server saved the turn; sending it again would count it twice
     async function alreadySaved(): Promise<boolean> {
-        const { data } = await http.get<MatchState>(`/matches/${id}/state`)
+        const data = await fetchState()
         if (!unsent?.before || turnKey(data) === unsent.before) return false
-        useMatchStore.setState({ matchState: data, inProgress: null })
         setPendingDarts([])
         setUnsent(null)
         return true
-    }
-
-    async function retry() {
-        setSubmitting(true)
-        try {
-            if (!await alreadySaved()) await submitTurn(pendingDarts)
-        } catch {
-            // Still offline: the darts and the Retry button stay
-        } finally {
-            setSubmitting(false)
-        }
     }
 
     async function undoLast() {
@@ -166,7 +177,7 @@ export default function JudgeMatch() {
     if (!match) return <Loading />
 
     const turns = leg?.turns ?? []
-    const disabled = pendingDarts.length >= 3 || submitting || unsent !== null
+    const disabled = pendingDarts.length >= 3 || submitting || unsent !== null || refused
 
     const startingScore = matchState?.rules.startingScore ?? 501
 
@@ -213,7 +224,7 @@ export default function JudgeMatch() {
                         <button type="button" onClick={() => navigate(backTo)} className="btn btn-primary btn-block text-lg">
                             Confirm and continue
                         </button>
-                        <button type="button" onClick={undoLast} disabled={submitting} className="btn btn-danger btn-block">
+                        <button type="button" onClick={undoLast} disabled={submitting || refused} className="btn btn-danger btn-block">
                             Undo last throw
                         </button>
                     </div>
@@ -245,10 +256,16 @@ export default function JudgeMatch() {
             <CheckoutBar hint={checkoutHint} fallback={`${getName(currentPlayerId)}'s turn`} />
             <DartSlots darts={displayDarts} />
 
+            {refused && (
+                <div className="note note-danger mx-3 mt-2 flex items-center justify-between gap-3" role="alert">
+                    <span>Another judge is scoring this match.</span>
+                    <button type="button" className="btn btn-outline" onClick={claim}>Check again</button>
+                </div>
+            )}
             {unsent && (
                 <div className="note note-danger mx-3 mt-2 flex items-center justify-between gap-3" role="alert">
                     <span>Turn not saved. Check the connection.</span>
-                    <button type="button" className="btn btn-outline" onClick={retry} disabled={submitting}>Retry</button>
+                    <button type="button" className="btn btn-outline" onClick={() => submitTurn(pendingDarts, unsent.turn)} disabled={submitting}>Retry</button>
                 </div>
             )}
             {error && <p className="text-danger text-center px-4 py-1" role="alert">{error}</p>}
@@ -280,7 +297,7 @@ export default function JudgeMatch() {
                         <span>{bullLabel}</span>
                         <span className="text-xs font-normal text-muted">{bullSub}</span>
                     </button>
-                    <button type="button" onClick={undoLast} className="btn btn-danger min-h-0">Undo</button>
+                    <button type="button" onClick={undoLast} disabled={refused} className="btn btn-danger min-h-0">Undo</button>
                     <button type="button" onClick={() => throwDart('MISS')} disabled={disabled}
                         className="btn btn-secondary min-h-0 col-span-2">
                         Miss
