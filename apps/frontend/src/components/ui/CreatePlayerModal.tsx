@@ -1,97 +1,43 @@
 import { useState } from 'react'
 import http from '../../api/client'
 import type { Player } from '@dart/shared'
-
-function randomHex(): string {
-    return '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0')
-}
-
-function isValidHex(value: string): boolean {
-    return /^#[0-9a-fA-F]{6}$/.test(value)
-}
+import { Dialog } from './Dialog'
+import { PlayerFields } from './PlayerFields'
+import { draftError, newDraft, toPlayerBody } from './playerDraft'
 
 export default function CreatePlayerModal({ onClose, onCreated }: {
     onClose: () => void
     onCreated: (player: Player) => void
 }) {
-    const [name, setName] = useState('')
-    const [nickname, setNickname] = useState('')
-    const [hexInput, setHexInput] = useState(() => randomHex())
+    const [draft, setDraft] = useState(newDraft)
     const [error, setError] = useState('')
     const [loading, setLoading] = useState(false)
 
-    const validColor = isValidHex(hexInput) ? hexInput : null
-
     async function submit() {
-        if (!name.trim()) return setError('Name is required')
-        if (!validColor) return setError('Enter a valid hex color')
+        const invalid = draftError(draft)
+        if (invalid) return setError(invalid)
         setLoading(true)
         setError('')
         try {
-            const res = await http.post<Player>('/players', {
-                name: name.trim(),
-                nickname: nickname.trim() || undefined,
-                avatarColor: validColor,
-            })
+            const res = await http.post<Player>('/players', toPlayerBody(draft))
             onCreated(res.data)
         } catch {
-            setError('Failed to create player')
+            setError('Could not create the player')
             setLoading(false)
         }
     }
 
-    const inputCls = "bg-surface-2 border border-line-strong rounded-xl px-4 py-3 text-fg placeholder-gray-500 outline-none focus:border-line-strong transition-colors w-full"
-
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
-            <div className="bg-surface border border-line-strong rounded-2xl p-6 w-full max-w-sm flex flex-col gap-3">
-                <h2 className="text-lg font-bold text-fg">New Player</h2>
-                <input
-                    value={name}
-                    onChange={e => setName(e.target.value)}
-                    onKeyDown={e => e.key === 'Enter' && submit()}
-                    placeholder="Name *"
-                    autoFocus
-                    className={inputCls}
-                />
-                <input
-                    value={nickname}
-                    onChange={e => setNickname(e.target.value)}
-                    onKeyDown={e => e.key === 'Enter' && submit()}
-                    placeholder="Nickname (optional)"
-                    className={inputCls}
-                />
-                <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl shrink-0 border border-line-strong"
-                        style={{ background: validColor ?? '#374151' }} />
-                    <input
-                        value={hexInput}
-                        onChange={e => setHexInput(e.target.value)}
-                        placeholder="#rrggbb"
-                        maxLength={7}
-                        className={`${inputCls} font-mono`}
-                        style={{ flex: 1 }}
-                    />
-                    <button onClick={() => setHexInput(randomHex())}
-                        className="text-sm text-muted hover:text-fg transition-colors shrink-0 px-1">
-                        Random
-                    </button>
-                </div>
-                {error && <p className="text-danger text-sm">{error}</p>}
-                <div className="flex gap-3 mt-1">
-                    <button
-                        onClick={onClose}
-                        className="flex-1 bg-surface-2 hover:bg-hover text-fg font-semibold py-2.5 rounded-xl transition-colors">
-                        Cancel
-                    </button>
-                    <button
-                        onClick={submit}
-                        disabled={loading}
-                        className="flex-1 bg-accent hover:bg-accent-dark disabled:opacity-50 text-accent-fg font-semibold py-2.5 rounded-xl transition-colors">
-                        {loading ? 'Creating…' : 'Create'}
-                    </button>
-                </div>
+        <Dialog title="New player" onClose={onClose} footer={<>
+            <button type="button" className="btn btn-outline" onClick={onClose}>Cancel</button>
+            <button type="button" className="btn btn-primary" onClick={submit} disabled={loading}>
+                {loading ? 'Creating…' : 'Create player'}
+            </button>
+        </>}>
+            <div className="flex flex-col gap-3">
+                <PlayerFields draft={draft} onChange={setDraft} onSubmit={submit} autoFocus />
+                {error && <p className="text-danger">{error}</p>}
             </div>
-        </div>
+        </Dialog>
     )
 }

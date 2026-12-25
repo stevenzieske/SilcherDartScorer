@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import http from '../../api/client'
 import type { Player } from '@dart/shared'
-import BackButton from '../../components/ui/BackButton'
+import PageHeader from '../../components/ui/PageHeader'
+import Loading from '../../components/ui/Loading'
 
 interface PlayerStats {
     matchesPlayed: number
@@ -43,10 +44,10 @@ interface PlayerStatsResponse {
 
 function StatCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
     return (
-        <div className="bg-surface border border-line rounded-2xl p-4 text-center">
+        <div className="card text-center">
             <p className="text-2xl font-bold tabular-nums">{value}</p>
             {sub && <p className="text-xs text-muted mt-0.5">{sub}</p>}
-            <p className="text-xs text-muted mt-1 uppercase tracking-wider">{label}</p>
+            <p className="text-xs text-muted mt-1">{label}</p>
         </div>
     )
 }
@@ -70,19 +71,11 @@ export default function PlayerStatsPage() {
             .catch(() => setError(true))
     }, [id])
 
-    if (error) {
+    if (error || !data) {
         return (
-            <div className="min-h-screen bg-bg text-fg flex items-center justify-center flex-col gap-3">
-                <p className="text-muted">Could not load player stats</p>
-                <BackButton label="Back" />
-            </div>
-        )
-    }
-
-    if (!data) {
-        return (
-            <div className="min-h-screen bg-bg text-fg flex items-center justify-center">
-                <p className="text-muted">Loading…</p>
+            <div className="min-h-screen bg-bg text-fg">
+                <PageHeader title="Player stats" back />
+                {error ? <p className="text-muted text-center p-6">Could not load player stats</p> : <Loading />}
             </div>
         )
     }
@@ -91,15 +84,14 @@ export default function PlayerStatsPage() {
 
     return (
         <div className="min-h-screen bg-bg text-fg">
-            <div className="max-w-lg mx-auto px-4 pb-6"
-                style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
-                <div className="mb-6"><BackButton label="Back" /></div>
+            <PageHeader title="Player stats" back />
+            <main className="max-w-lg mx-auto p-4">
 
                 {/* Player header */}
                 <div className="flex items-center gap-4 mb-6">
                     <div className="w-14 h-14 rounded-full shrink-0" style={{ background: player.avatarColor }} />
                     <div>
-                        <h1 className="text-2xl font-bold">{player.name}</h1>
+                        <h2 className="text-2xl font-bold">{player.name}</h2>
                         {player.nickname && <p className="text-muted text-sm">{player.nickname}</p>}
                     </div>
                 </div>
@@ -107,8 +99,8 @@ export default function PlayerStatsPage() {
                 {/* Stats grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
                     <StatCard label="3-dart avg" value={stats.average} />
-                    <StatCard label="Highest CO" value={stats.highestCheckout || '—'} />
-                    <StatCard label="CO Rate" value={stats.checkoutAttempts > 0 ? `${stats.checkoutRate}%` : '—'} />
+                    <StatCard label="Highest checkout" value={stats.highestCheckout || '—'} />
+                    <StatCard label="Checkout rate" value={stats.checkoutAttempts > 0 ? `${stats.checkoutRate}%` : '—'} />
                     <StatCard label="180s" value={stats.oneEighties} />
                     <StatCard label="100+ turns" value={stats.hundredPlus ?? 0} />
                     <StatCard label="140+ turns" value={stats.hundredFortyPlus ?? 0} />
@@ -125,18 +117,18 @@ export default function PlayerStatsPage() {
                 </div>
 
                 {/* Match history */}
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-3">Match History</p>
+                <h2 className="font-bold mb-3">Match history</h2>
                 {tournamentHistory.length === 0 ? (
-                    <p className="text-faint text-sm">No completed matches</p>
+                    <p className="text-muted text-sm">No completed matches</p>
                 ) : (
                     <div className="flex flex-col gap-2">
                         {tournamentHistory.map(t => (
-                            <div key={t.tournamentId} className="bg-surface border border-line rounded-2xl px-4 py-3">
+                            <div key={t.tournamentId} className="card">
                                 <div className="flex items-start justify-between gap-2 mb-2">
                                     <div className="flex items-center gap-2 min-w-0">
                                         <p className="font-semibold text-sm truncate">{t.tournamentName}</p>
                                         {t.isQuickMatch && (
-                                            <span className="text-xs text-info bg-info/50 border border-info/50 px-1.5 py-0.5 rounded-full shrink-0">Quick</span>
+                                            <span className="badge badge-info shrink-0">Quick</span>
                                         )}
                                     </div>
                                     {!t.isQuickMatch && t.placement && (
@@ -147,13 +139,13 @@ export default function PlayerStatsPage() {
                                     <span>{t.matchesWon}/{t.matchesPlayed} matches</span>
                                     <span>{t.legsWon} legs</span>
                                     <span>avg {t.average}</span>
-                                    {t.highestCheckout > 0 && <span>CO {t.highestCheckout}</span>}
+                                    {t.highestCheckout > 0 && <span>Checkout {t.highestCheckout}</span>}
                                 </div>
                             </div>
                         ))}
                     </div>
                 )}
-            </div>
+            </main>
         </div>
     )
 }

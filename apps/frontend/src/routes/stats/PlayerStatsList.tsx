@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import http from '../../api/client'
 import type { Player } from '@dart/shared'
-import BackButton from '../../components/ui/BackButton'
+import PageHeader from '../../components/ui/PageHeader'
+import { ChevronRight } from 'lucide-react'
 
 export default function PlayerStatsList() {
     const navigate = useNavigate()
@@ -20,40 +21,29 @@ export default function PlayerStatsList() {
 
     return (
         <div className="min-h-screen bg-bg text-fg">
-            <div className="max-w-lg mx-auto px-4 pb-6"
-                style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
-                <div className="mb-6"><BackButton to="/" label="Home" /></div>
-                <h1 className="text-2xl font-bold mb-5">Player Stats</h1>
-
-                <input
-                    value={search}
-                    onChange={e => setSearch(e.target.value)}
-                    placeholder="Search players…"
-                    className="w-full bg-surface border border-line rounded-2xl px-4 py-3 text-fg placeholder-gray-600 outline-none focus:border-line-strong transition-colors mb-4"
-                />
+            <PageHeader title="Player stats" back="/" backLabel="Home" />
+            <main className="max-w-lg mx-auto p-4 flex flex-col gap-2">
+                <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search players…"
+                    aria-label="Search players" className="input w-full mb-2" />
 
                 {filtered.length === 0 && (
-                    <p className="text-faint text-sm text-center py-6">
+                    <p className="text-muted text-center py-6">
                         {players.length === 0 ? 'No players yet' : 'No players match your search'}
                     </p>
                 )}
 
-                <div className="flex flex-col gap-2">
-                    {filtered.map(p => (
-                        <button
-                            key={p._id}
-                            onClick={() => navigate(`/stats/players/${p._id}`)}
-                            className="bg-surface border border-line hover:border-line-strong rounded-2xl px-4 py-3 flex items-center gap-3 text-left transition-colors w-full">
-                            <div className="w-9 h-9 rounded-full shrink-0" style={{ background: p.avatarColor }} />
-                            <div className="min-w-0">
-                                <p className="font-semibold truncate">{p.name}</p>
-                                {p.nickname && <p className="text-xs text-muted truncate">{p.nickname}</p>}
-                            </div>
-                            <span className="text-faint ml-auto text-lg">›</span>
-                        </button>
-                    ))}
-                </div>
-            </div>
+                {filtered.map(p => (
+                    <button key={p._id} type="button" onClick={() => navigate(`/stats/players/${p._id}`)}
+                        className="card flex items-center gap-3 text-left cursor-pointer">
+                        <span className="w-9 h-9 rounded-full shrink-0" style={{ background: p.avatarColor }} />
+                        <span className="min-w-0">
+                            <span className="block font-semibold truncate">{p.name}</span>
+                            {p.nickname && <span className="block text-xs text-muted truncate">{p.nickname}</span>}
+                        </span>
+                        <ChevronRight size={16} className="text-muted ml-auto shrink-0" />
+                    </button>
+                ))}
+            </main>
         </div>
     )
 }

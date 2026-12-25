@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import ConnectionBanner from './components/ui/ConnectionBanner'
 import Landing from './routes/Landing'
 import AdminLogin from './routes/admin/AdminLogin'
 import AdminDashboard from './routes/admin/AdminDashboard'
@@ -19,6 +20,7 @@ import QuickMatchSetup from './routes/quick-match/QuickMatchSetup'
 export default function App() {
     return (
         <BrowserRouter>
+            <ConnectionBanner />
             <Routes>
                 <Route path="/" element={<Landing />} />
                 <Route path="/bigscreen" element={<Navigate to="/spectator" replace />} />

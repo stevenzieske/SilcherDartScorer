@@ -11,8 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **Design system** — the UI now uses the T-Rext design system: design tokens (`src/tokens.css`), Plus Jakarta Sans, brand green accent, light and dark themes. Tailwind colors map to the tokens; the old light-mode override rules are gone. New "S" favicon.
+- **T-Rext components and layout** — buttons, fields, dialogs, tables, badges and switches come from the design system; every screen has the same top bar with back and theme switch. Lucide icons replace symbols and emoji. Larger tap targets on touch screens.
+- Admin dashboard: "Nuke" is now "Delete all data" and asks you to type `DELETE`. "View" on a tournament match is now "Score".
 
 ### Fixed
+- Deleting a player now asks first.
+- A turn that could not be sent keeps its darts and offers "Retry", without counting a turn twice if the server had already saved it.
+- After a dropped connection the app shows "Reconnecting…", subscribes again and reloads the screen's data.
 - **`darts.local` on Linux and Windows** — the proxy no longer shells out to macOS-only `dns-sd`; it answers mDNS itself (`multicast-dns`) with the LAN address only. Removed the unused `register-mdns.js`.
 - **Backend startup** — `main.ts` no longer imports the undeclared `express` package (crashed under pnpm); uses Nest's `useBodyParser`.
 

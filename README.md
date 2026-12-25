@@ -797,7 +797,7 @@ Accessible from `/admin` → Data section.
 |--------|-------------|
 | **Export** | Downloads `silcher-dart-backup-YYYY-MM-DD.json` containing all players, tournaments, matches, and match events |
 | **Import** | Upload a backup file; replaces **all** current data (confirmation required) |
-| **Nuke** | Wipes the entire database; requires typing `NUKE` to confirm |
+| **Delete all data** | Wipes the entire database; requires typing `DELETE` to confirm |
 
 ---
 
@@ -858,11 +858,13 @@ SilcherDartScorer/
     └── frontend/                   # React + Vite application
         └── src/
             ├── api/client.ts        # Axios with /api base, auto-auth header, 401 redirect
-            ├── components/ui/       # BackButton
+            ├── components/ui/       # PageHeader, Dialog, Switch, PlayerFields, ConnectionBanner, …
+            ├── components.css       # T-Rext design system classes (copied from the design system)
             ├── hooks/usePlayers.ts  # always-fresh player list
             ├── socket/
             │   ├── socket.client.ts # typed socket.io-client instance
-            │   └── useMatchSocket.ts # lifecycle hook for live match screens
+            │   ├── useMatchSocket.ts # lifecycle hook for live match screens
+            │   └── useOnReconnect.ts # re-subscribe after a dropped connection
             ├── stores/              # Zustand: auth, players, match, tournament
             └── routes/
                 ├── Landing.tsx

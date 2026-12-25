@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import http from '../../api/client'
 import { usePlayers } from '../../hooks/usePlayers'
-import BackButton from '../../components/ui/BackButton'
+import PageHeader from '../../components/ui/PageHeader'
+import Loading from '../../components/ui/Loading'
+import { ChartColumn, CircleCheck, Flame, Target, TrendingUp, Trophy, Zap, type LucideIcon } from 'lucide-react'
 
 interface StatEntry {
     playerId: string
@@ -33,7 +35,7 @@ type StatKey = keyof Omit<TournamentStatsResponse, 'tournamentId' | 'tournamentN
 
 interface StatConfig {
     key: StatKey
-    icon: string
+    icon: LucideIcon
     label: string
     valueKey: keyof StatEntry
     format: (v: number) => string
@@ -41,34 +43,31 @@ interface StatConfig {
 }
 
 const STAT_CONFIGS: StatConfig[] = [
-    { key: 'highestAverage',   icon: '🎯', label: 'Highest Average',     valueKey: 'average',          format: v => String(v),    asc: false },
-    { key: 'highestCheckout',  icon: '✅', label: 'Highest Checkout',    valueKey: 'highestCheckout',  format: v => String(v),    asc: false },
-    { key: 'bestCheckoutRate', icon: '📊', label: 'Best Checkout Rate',  valueKey: 'checkoutRate',     format: v => `${v}%`,      asc: false },
-    { key: 'bestLeg',          icon: '⚡', label: 'Best Leg',            valueKey: 'bestLegDarts',     format: v => `${v} darts`, asc: true  },
-    { key: 'most180s',         icon: '💯', label: 'Most 180s',           valueKey: 'oneEighties',      format: v => String(v),    asc: false },
-    { key: 'most140Plus',      icon: '🔥', label: 'Most 140+',           valueKey: 'hundredFortyPlus', format: v => String(v),    asc: false },
-    { key: 'most100Plus',      icon: '💥', label: 'Most 100+',           valueKey: 'hundredPlus',      format: v => String(v),    asc: false },
+    { key: 'highestAverage',   icon: Target, label: 'Highest average',     valueKey: 'average',          format: v => String(v),    asc: false },
+    { key: 'highestCheckout',  icon: CircleCheck, label: 'Highest checkout',    valueKey: 'highestCheckout',  format: v => String(v),    asc: false },
+    { key: 'bestCheckoutRate', icon: ChartColumn, label: 'Best checkout rate',  valueKey: 'checkoutRate',     format: v => `${v}%`,      asc: false },
+    { key: 'bestLeg',          icon: Zap, label: 'Best leg',            valueKey: 'bestLegDarts',     format: v => `${v} darts`, asc: true  },
+    { key: 'most180s',         icon: Trophy, label: 'Most 180s',           valueKey: 'oneEighties',      format: v => String(v),    asc: false },
+    { key: 'most140Plus',      icon: Flame, label: 'Most 140+',           valueKey: 'hundredFortyPlus', format: v => String(v),    asc: false },
+    { key: 'most100Plus',      icon: TrendingUp, label: 'Most 100+',           valueKey: 'hundredPlus',      format: v => String(v),    asc: false },
 ]
 
-function StatRow({ icon, label, playerNames, value, onClick }: {
-    icon: string
+function StatRow({ icon: Icon, label, playerNames, value, onClick }: {
+    icon: LucideIcon
     label: string
     playerNames: string[]
     value: string
     onClick?: () => void
 }) {
     return (
-        <div
-            onClick={onClick}
-            className={`bg-surface border border-line rounded-2xl px-4 py-4 flex items-center gap-4 ${onClick ? 'hover:border-line-strong cursor-pointer transition-colors' : ''}`}
-        >
-            <span className="text-2xl shrink-0">{icon}</span>
-            <div className="flex-1 min-w-0">
-                <p className="text-xs text-muted uppercase tracking-wider mb-0.5">{label}</p>
-                <p className="font-semibold truncate">{playerNames.join(', ')}</p>
-            </div>
-            <p className="text-xl font-bold tabular-nums shrink-0">{value}</p>
-        </div>
+        <button type="button" onClick={onClick} className="card flex items-center gap-4 text-left cursor-pointer">
+            <Icon size={20} className="text-muted shrink-0" />
+            <span className="flex-1 min-w-0">
+                <span className="block text-xs text-muted">{label}</span>
+                <span className="block font-semibold truncate">{playerNames.join(', ')}</span>
+            </span>
+            <span className="text-xl font-bold tabular-nums shrink-0">{value}</span>
+        </button>
     )
 }
 
@@ -76,7 +75,7 @@ function rankColor(rank: number) {
     if (rank === 1) return 'text-warning-text'
     if (rank === 2) return 'text-fg'
     if (rank === 3) return 'text-warning-text'
-    return 'text-faint'
+    return 'text-muted'
 }
 
 export default function TournamentStatsPage() {
@@ -94,25 +93,17 @@ export default function TournamentStatsPage() {
             .catch(() => setError(true))
     }, [id])
 
-    if (error) {
+    if (error || !data) {
         return (
-            <div className="min-h-screen bg-bg text-fg flex items-center justify-center flex-col gap-3">
-                <p className="text-muted">Could not load tournament stats</p>
-                <BackButton label="Back" />
-            </div>
-        )
-    }
-
-    if (!data) {
-        return (
-            <div className="min-h-screen bg-bg text-fg flex items-center justify-center">
-                <p className="text-muted">Loading…</p>
+            <div className="min-h-screen bg-bg text-fg">
+                <PageHeader title="Tournament stats" back />
+                {error ? <p className="text-muted text-center p-6">Could not load tournament stats</p> : <Loading />}
             </div>
         )
     }
 
     if (selectedStat) {
-        const { icon, label, valueKey, format, asc } = selectedStat
+        const { label, valueKey, format, asc } = selectedStat
         const sorted = [...data.allEntries]
             .filter(e => (e[valueKey] as number) > 0)
             .sort((a, b) => asc
@@ -128,27 +119,16 @@ export default function TournamentStatsPage() {
 
         return (
             <div className="min-h-screen bg-bg text-fg">
-                <div className="max-w-lg mx-auto px-4 pb-6"
-                    style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
-                    <div className="mb-6">
-                        <button
-                            onClick={() => setSelectedStat(null)}
-                            className="flex items-center gap-1.5 text-sm text-muted hover:text-fg transition-colors"
-                        >
-                            ← Back to Stats
-                        </button>
-                    </div>
-                    <div className="mb-6">
-                        <h1 className="text-2xl font-bold">{icon} {label}</h1>
-                        <p className="text-muted text-sm mt-0.5">{data.tournamentName}</p>
-                    </div>
+                <PageHeader title={label} onBack={() => setSelectedStat(null)} backLabel="Back to stats" />
+                <main className="max-w-lg mx-auto p-4">
+                    <p className="text-muted mb-3">{data.tournamentName}</p>
                     {ranked.length === 0 ? (
-                        <p className="text-faint text-sm">No data yet</p>
+                        <p className="text-muted">No data yet</p>
                     ) : (
                         <div className="flex flex-col gap-2">
                             {ranked.map(entry => (
                                 <div key={entry.playerId}
-                                    className="bg-surface border border-line rounded-xl px-4 py-3 flex items-center gap-4">
+                                    className="card flex items-center gap-4">
                                     <span className={`text-lg font-bold tabular-nums w-8 shrink-0 ${rankColor(entry.rank)}`}>
                                         {entry.rank}.
                                     </span>
@@ -158,24 +138,19 @@ export default function TournamentStatsPage() {
                             ))}
                         </div>
                     )}
-                </div>
+                </main>
             </div>
         )
     }
 
     return (
         <div className="min-h-screen bg-bg text-fg">
-            <div className="max-w-lg mx-auto px-4 pb-6"
-                style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
-                <div className="mb-6"><BackButton label="Back" /></div>
-
-                <div className="mb-6">
-                    <h1 className="text-2xl font-bold">{data.tournamentName}</h1>
-                    <p className="text-muted text-sm mt-0.5">{data.totalMatches} completed match{data.totalMatches !== 1 ? 'es' : ''}</p>
-                </div>
+            <PageHeader title={data.tournamentName} back />
+            <main className="max-w-lg mx-auto p-4">
+                <p className="text-muted mb-3">{data.totalMatches} completed match{data.totalMatches !== 1 ? 'es' : ''}</p>
 
                 {data.totalMatches === 0 ? (
-                    <p className="text-faint text-sm">No completed matches yet</p>
+                    <p className="text-muted">No completed matches yet</p>
                 ) : (
                     <div className="flex flex-col gap-3">
                         {STAT_CONFIGS.map(config => {
@@ -194,7 +169,7 @@ export default function TournamentStatsPage() {
                         })}
                     </div>
                 )}
-            </div>
+            </main>
         </div>
     )
 }

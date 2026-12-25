@@ -6,7 +6,9 @@ import { socket } from '../../socket/socket.client'
 import { usePlayers } from '../../hooks/usePlayers'
 import type { Tournament, Match, MatchState, DartInProgressData, LeagueStanding } from '@dart/shared'
 import { EVENTS, MatchStatus, TournamentStatus, buildCheckoutDisplay } from '@dart/shared'
-import BackButton from '../../components/ui/BackButton'
+import PageHeader from '../../components/ui/PageHeader'
+import { useOnReconnect } from '../../socket/useOnReconnect'
+import TournamentStatusBadge from '../../components/ui/TournamentStatusBadge'
 
 export default function TournamentView() {
     const { id } = useParams<{ id?: string }>()
@@ -30,8 +32,7 @@ export default function TournamentView() {
         })
     }, [id])
 
-    // Load tournament + all matches
-    useEffect(() => {
+    function load() {
         if (!tournamentId) return
         http.get<Tournament>(`/tournaments/${tournamentId}`).then(r => setTournament(r.data))
         http.get<Match[]>(`/matches?tournamentId=${tournamentId}`).then(r => {
@@ -42,7 +43,18 @@ export default function TournamentView() {
                     .catch(() => {})
             })
         })
-    }, [tournamentId])
+    }
+
+    // Load tournament + all matches
+    useEffect(load, [tournamentId])
+
+    // Match rooms are re-joined by the effect below once the matches are reloaded
+    useOnReconnect(() => {
+        if (!tournamentId) return
+        socket.emit(EVENTS.SUBSCRIBE_TOURNAMENT, tournamentId)
+        setInProgressByMatch({})
+        load()
+    })
 
     // Socket subscriptions
     useEffect(() => {
@@ -189,35 +201,9 @@ export default function TournamentView() {
 
     return (
         <div className="min-h-screen bg-bg text-fg flex flex-col">
-            {/* Header */}
-            <div className="flex items-center justify-between px-4 md:px-6 pb-3 md:pb-4 bg-surface border-b border-line"
-                style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
-                <div className="flex items-center gap-3 min-w-0">
-                    <BackButton to="/" label="Home" />
-                    <div className="min-w-0">
-                        <h1 className="text-lg md:text-2xl font-bold tracking-tight truncate">
-                            {tournament?.name ?? 'Tournament'}
-                        </h1>
-                        {tournament && (
-                            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                                tournament.status === TournamentStatus.Active
-                                    ? 'bg-accent-soft text-success'
-                                    : 'bg-surface-2 text-muted'
-                            }`}>{tournament.status.charAt(0).toUpperCase() + tournament.status.slice(1)}</span>
-                        )}
-                    </div>
-                </div>
-                {/* QR code — only on large screens */}
-                <div className="hidden lg:flex items-center gap-3 shrink-0 ml-4">
-                    <div className="text-right">
-                        <p className="text-xs text-muted mb-0.5">Scan to join</p>
-                        <p className="text-xs font-mono text-muted max-w-[200px] truncate">{networkUrl}</p>
-                    </div>
-                    <div className="bg-accent p-2 rounded-lg">
-                        <QRCode value={networkUrl} size={72} />
-                    </div>
-                </div>
-            </div>
+            <PageHeader title={tournament?.name ?? 'Tournament'} back="/" backLabel="Home">
+                {tournament && <TournamentStatusBadge status={tournament.status} />}
+            </PageHeader>
 
             {/* Body */}
             <div className="flex flex-col lg:flex-row flex-1">
@@ -228,14 +214,12 @@ export default function TournamentView() {
                     {/* Live matches */}
                     {liveMatches.length > 0 && (
                         <div className="mb-6">
-                            <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-3 flex items-center gap-2">
-                                Live <span className="inline-block w-1.5 h-1.5 bg-success rounded-full" />
-                            </p>
+                            <h2 className="font-bold mb-3">Live</h2>
 
                             {liveKo.length > 0 && (
                                 <div className={liveLg.length > 0 ? 'mb-4' : ''}>
                                     {liveLg.length > 0 && (
-                                        <p className="text-xs font-semibold uppercase tracking-wider text-warning-text mb-2">Knockout</p>
+                                        <p className="text-xs font-bold text-warning-text mb-2">Knockout</p>
                                     )}
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         {liveKo.map(m => {
@@ -243,11 +227,11 @@ export default function TournamentView() {
                                             if (celebrating) {
                                                 return (
                                                     <div key={m._id}
-                                                        className={`bg-surface rounded-2xl border border-warning overflow-hidden transition-all duration-500 ${
+                                                        className={`bg-surface rounded-[var(--radius-lg)] border border-warning overflow-hidden transition-all duration-500 ${
                                                             celebrating.exiting ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
                                                         }`}>
                                                         <div className="p-6 md:p-8 flex flex-col items-center justify-center gap-2 text-center min-h-[160px]">
-                                                            <p className="text-xs font-semibold uppercase tracking-wider text-warning-text">Match Complete</p>
+                                                            <p className="text-xs font-bold text-warning-text">Match Complete</p>
                                                             <p className="text-3xl md:text-4xl font-bold text-warning-text mt-1">{getName(celebrating.winnerId)}</p>
                                                             <p className="text-sm text-warning-text font-semibold">Winner!</p>
                                                         </div>
@@ -265,10 +249,10 @@ export default function TournamentView() {
                                             return (
                                                 <div key={m._id}
                                                     onClick={() => tournamentId && navigate(`/spectator/tournaments/${tournamentId}/matches/${m._id}`)}
-                                                    className="bg-surface rounded-2xl border border-warning hover:border-warning cursor-pointer overflow-hidden transition-colors">
+                                                    className="bg-surface rounded-[var(--radius-lg)] border border-warning hover:border-warning cursor-pointer overflow-hidden transition-colors">
                                                     <div className="p-4 md:p-5">
                                                         <div className="flex items-center justify-between mb-2">
-                                                            <span className="text-xs font-semibold text-warning-text uppercase tracking-wider">
+                                                            <span className="text-xs font-bold text-warning-text">
                                                                 {matchRoundLabel(m)}
                                                             </span>
                                                             {m.board && <span className="text-xs text-muted">Board {m.board}</span>}
@@ -278,7 +262,7 @@ export default function TournamentView() {
                                                                 const score = getScore(i)
                                                                 const isBust = i === currentIdx && typeof score === 'number' && score < 0
                                                                 return (
-                                                                    <div key={playerId} className={`flex-1 text-center ${i === currentIdx ? 'opacity-100' : 'opacity-40'}`}>
+                                                                    <div key={playerId} className={`flex-1 text-center ${i === currentIdx ? 'opacity-100' : 'text-muted'}`}>
                                                                         <p className="text-xs md:text-sm text-fg truncate mb-1">{getName(playerId)}</p>
                                                                         <p className={`text-4xl md:text-5xl font-bold tabular-nums ${isBust ? 'text-danger' : ''}`}>{score}</p>
                                                                         <p className="text-xs text-muted mt-1">{legsWon[i]}/{state?.rules.legsToWin ?? m.ruleLegsToWin ?? '?'} legs</p>
@@ -289,7 +273,7 @@ export default function TournamentView() {
                                                     </div>
                                                     {checkout && (
                                                         <div className="px-4 py-2 bg-accent-soft border-t border-accent flex items-center justify-center gap-2">
-                                                            <span className="text-xs font-semibold text-success uppercase tracking-wider">Checkout</span>
+                                                            <span className="text-xs font-bold text-success">Checkout</span>
                                                             <div className="flex gap-1.5">
                                                                 {checkout.map((d, i) => (
                                                                     <span key={i} className={`text-xs font-bold px-1.5 py-0.5 rounded ${d.done ? 'text-success bg-accent-soft line-through' : 'text-success bg-accent-soft'}`}>{d.notation}</span>
@@ -301,7 +285,7 @@ export default function TournamentView() {
                                                         {[0, 1, 2].map(i => {
                                                             const dart = inProg?.dartsThrown[i]
                                                             return (
-                                                                <div key={i} className={`flex-1 h-9 rounded-lg flex items-center justify-center text-xs font-bold border ${dart ? 'bg-surface-2 border-line-strong text-fg' : 'bg-surface border-line text-faint'}`}>
+                                                                <div key={i} className={`flex-1 h-9 rounded-[var(--radius)] flex items-center justify-center text-xs font-bold border ${dart ? 'bg-surface-2 border-line-strong text-fg' : 'bg-surface border-line text-muted'}`}>
                                                                     {dart?.notation ?? '—'}
                                                                 </div>
                                                             )
@@ -317,7 +301,7 @@ export default function TournamentView() {
                             {liveLg.length > 0 && (
                                 <div>
                                     {liveKo.length > 0 && (
-                                        <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-2">League</p>
+                                        <p className="text-xs font-bold text-muted mb-2">League</p>
                                     )}
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         {liveLg.map(m => {
@@ -325,11 +309,11 @@ export default function TournamentView() {
                                             if (celebrating) {
                                                 return (
                                                     <div key={m._id}
-                                                        className={`bg-surface rounded-2xl border border-warning overflow-hidden transition-all duration-500 ${
+                                                        className={`bg-surface rounded-[var(--radius-lg)] border border-warning overflow-hidden transition-all duration-500 ${
                                                             celebrating.exiting ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
                                                         }`}>
                                                         <div className="p-6 md:p-8 flex flex-col items-center justify-center gap-2 text-center min-h-[160px]">
-                                                            <p className="text-xs font-semibold uppercase tracking-wider text-warning-text">Match Complete</p>
+                                                            <p className="text-xs font-bold text-warning-text">Match Complete</p>
                                                             <p className="text-3xl md:text-4xl font-bold text-warning-text mt-1">{getName(celebrating.winnerId)}</p>
                                                             <p className="text-sm text-warning-text font-semibold">Winner!</p>
                                                         </div>
@@ -347,7 +331,7 @@ export default function TournamentView() {
                                             return (
                                                 <div key={m._id}
                                                     onClick={() => tournamentId && navigate(`/spectator/tournaments/${tournamentId}/matches/${m._id}`)}
-                                                    className="bg-surface rounded-2xl border border-line hover:border-line-strong cursor-pointer overflow-hidden transition-colors">
+                                                    className="bg-surface rounded-[var(--radius-lg)] border border-line hover:border-line-strong cursor-pointer overflow-hidden transition-colors">
                                                     <div className="p-4 md:p-5">
                                                         {m.board && <p className="text-xs text-muted mb-2">Board {m.board}</p>}
                                                         <div className="flex items-center justify-between gap-2">
@@ -355,7 +339,7 @@ export default function TournamentView() {
                                                                 const score = getScore(i)
                                                                 const isBust = i === currentIdx && typeof score === 'number' && score < 0
                                                                 return (
-                                                                    <div key={playerId} className={`flex-1 text-center ${i === currentIdx ? 'opacity-100' : 'opacity-40'}`}>
+                                                                    <div key={playerId} className={`flex-1 text-center ${i === currentIdx ? 'opacity-100' : 'text-muted'}`}>
                                                                         <p className="text-xs md:text-sm text-fg truncate mb-1">{getName(playerId)}</p>
                                                                         <p className={`text-4xl md:text-5xl font-bold tabular-nums ${isBust ? 'text-danger' : ''}`}>{score}</p>
                                                                         <p className="text-xs text-muted mt-1">{legsWon[i]}/{state?.rules.legsToWin ?? m.ruleLegsToWin ?? '?'} legs</p>
@@ -366,7 +350,7 @@ export default function TournamentView() {
                                                     </div>
                                                     {checkout && (
                                                         <div className="px-4 py-2 bg-accent-soft border-t border-accent flex items-center justify-center gap-2">
-                                                            <span className="text-xs font-semibold text-success uppercase tracking-wider">Checkout</span>
+                                                            <span className="text-xs font-bold text-success">Checkout</span>
                                                             <div className="flex gap-1.5">
                                                                 {checkout.map((d, i) => (
                                                                     <span key={i} className={`text-xs font-bold px-1.5 py-0.5 rounded ${d.done ? 'text-success bg-accent-soft line-through' : 'text-success bg-accent-soft'}`}>{d.notation}</span>
@@ -378,7 +362,7 @@ export default function TournamentView() {
                                                         {[0, 1, 2].map(i => {
                                                             const dart = inProg?.dartsThrown[i]
                                                             return (
-                                                                <div key={i} className={`flex-1 h-9 rounded-lg flex items-center justify-center text-xs font-bold border ${dart ? 'bg-surface-2 border-line-strong text-fg' : 'bg-surface border-line text-faint'}`}>
+                                                                <div key={i} className={`flex-1 h-9 rounded-[var(--radius)] flex items-center justify-center text-xs font-bold border ${dart ? 'bg-surface-2 border-line-strong text-fg' : 'bg-surface border-line text-muted'}`}>
                                                                     {dart?.notation ?? '—'}
                                                                 </div>
                                                             )
@@ -396,27 +380,27 @@ export default function TournamentView() {
                     {/* Upcoming matches */}
                     {upcomingMatches.length > 0 && (
                         <div className="mb-6">
-                            <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-3">Upcoming</p>
+                            <h2 className="font-bold mb-3">Upcoming</h2>
 
                             {upcomingKo.length > 0 && (
                                 <div className={upcomingLg.length > 0 ? 'mb-3' : ''}>
                                     {upcomingLg.length > 0 && (
-                                        <p className="text-xs font-semibold uppercase tracking-wider text-warning-text mb-2">Knockout</p>
+                                        <p className="text-xs font-bold text-warning-text mb-2">Knockout</p>
                                     )}
                                     <div className="flex flex-col gap-2">
                                         {upcomingKo.map(m => (
-                                            <div key={m._id} className="bg-surface border border-warning/60 rounded-2xl px-4 py-3 flex items-center justify-between">
+                                            <div key={m._id} className="card border-warning flex items-center justify-between">
                                                 <p className="font-medium text-sm">
                                                     {m.players.map((pid, i) => (
                                                         <span key={pid}>
                                                             {getName(pid)}
-                                                            {i === 0 && <span className="text-faint mx-2">vs</span>}
+                                                            {i === 0 && <span className="text-muted mx-2">vs</span>}
                                                         </span>
                                                     ))}
                                                 </p>
                                                 <div className="flex items-center gap-2 shrink-0 ml-3">
                                                     {m.board && <span className="text-xs text-muted">Board {m.board}</span>}
-                                                    <span className="text-xs font-semibold text-warning-text bg-warning-soft px-2 py-0.5 rounded-full">
+                                                    <span className="badge badge-warning">
                                                         {matchRoundLabel(m)}
                                                     </span>
                                                 </div>
@@ -429,16 +413,16 @@ export default function TournamentView() {
                             {upcomingLg.length > 0 && (
                                 <div>
                                     {upcomingKo.length > 0 && (
-                                        <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-2">League</p>
+                                        <p className="text-xs font-bold text-muted mb-2">League</p>
                                     )}
                                     <div className="flex flex-col gap-2">
                                         {upcomingLg.map(m => (
-                                            <div key={m._id} className="bg-surface border border-line rounded-2xl px-4 py-3 flex items-center justify-between">
+                                            <div key={m._id} className="card flex items-center justify-between">
                                                 <p className="font-medium text-sm">
                                                     {m.players.map((pid, i) => (
                                                         <span key={pid}>
                                                             {getName(pid)}
-                                                            {i === 0 && <span className="text-faint mx-2">vs</span>}
+                                                            {i === 0 && <span className="text-muted mx-2">vs</span>}
                                                         </span>
                                                     ))}
                                                 </p>
@@ -454,28 +438,28 @@ export default function TournamentView() {
                     {/* Completed matches */}
                     {completedMatches.length > 0 && (
                         <div>
-                            <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-3">Completed</p>
+                            <h2 className="font-bold mb-3">Completed</h2>
 
                             {completedKo.length > 0 && (
                                 <div className={completedLg.length > 0 ? 'mb-3' : ''}>
                                     {completedLg.length > 0 && (
-                                        <p className="text-xs font-semibold uppercase tracking-wider text-warning-text mb-2">Knockout</p>
+                                        <p className="text-xs font-bold text-warning-text mb-2">Knockout</p>
                                     )}
                                     <div className="flex flex-col gap-2">
                                         {completedKo.map(m => (
                                             <div key={m._id}
                                                 onClick={() => tournamentId && navigate(`/spectator/tournaments/${tournamentId}/matches/${m._id}`)}
-                                                className="bg-surface border border-warning/60 hover:border-warning cursor-pointer rounded-2xl px-4 py-3 flex items-center justify-between transition-colors">
+                                                className="card border-warning cursor-pointer flex items-center justify-between transition-colors">
                                                 <div className="flex items-center gap-1 text-sm">
                                                     {m.players.map((pid, i) => (
                                                         <span key={pid} className={`font-medium ${m.winnerId === pid ? 'text-warning-text' : 'text-muted'}`}>
-                                                            {getName(pid)}{i === 0 && <span className="text-faint mx-2">vs</span>}
+                                                            {getName(pid)}{i === 0 && <span className="text-muted mx-2">vs</span>}
                                                         </span>
                                                     ))}
                                                 </div>
                                                 <div className="flex items-center gap-2 shrink-0 ml-3">
                                                     <span className="text-xs text-muted">{m.legsWon?.[0]}–{m.legsWon?.[1]}</span>
-                                                    <span className="text-xs font-semibold text-warning-text bg-warning-soft px-2 py-0.5 rounded-full">
+                                                    <span className="badge badge-warning">
                                                         {matchRoundLabel(m)}
                                                     </span>
                                                 </div>
@@ -488,17 +472,17 @@ export default function TournamentView() {
                             {completedLg.length > 0 && (
                                 <div>
                                     {completedKo.length > 0 && (
-                                        <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-2">League</p>
+                                        <p className="text-xs font-bold text-muted mb-2">League</p>
                                     )}
                                     <div className="flex flex-col gap-2">
                                         {completedLg.map(m => (
                                             <div key={m._id}
                                                 onClick={() => tournamentId && navigate(`/spectator/tournaments/${tournamentId}/matches/${m._id}`)}
-                                                className="bg-surface border border-line hover:border-line-strong cursor-pointer rounded-2xl px-4 py-3 flex items-center justify-between transition-colors">
+                                                className="card cursor-pointer flex items-center justify-between transition-colors">
                                                 <div className="flex items-center gap-1 text-sm">
                                                     {m.players.map((pid, i) => (
                                                         <span key={pid} className={`font-medium ${m.winnerId === pid ? 'text-fg' : 'text-muted'}`}>
-                                                            {getName(pid)}{i === 0 && <span className="text-faint mx-2">vs</span>}
+                                                            {getName(pid)}{i === 0 && <span className="text-muted mx-2">vs</span>}
                                                         </span>
                                                     ))}
                                                 </div>
@@ -514,74 +498,66 @@ export default function TournamentView() {
                     )}
 
                     {liveMatches.length === 0 && upcomingMatches.length === 0 && completedMatches.length === 0 && (
-                        <p className="text-faint text-sm">No matches yet</p>
+                        <p className="text-muted text-sm">No matches yet</p>
                     )}
                 </div>
 
                 {/* Standings — bottom on mobile, left sidebar on lg+ */}
                 <div className="lg:w-72 xl:w-80 border-t border-line lg:border-t-0 lg:border-r p-4 md:p-6 order-2 lg:order-1">
                     <div className="flex items-center justify-between mb-3">
-                        <p className="text-xs font-semibold uppercase tracking-wider text-muted">Standings</p>
+                        <h2 className="font-bold">Standings</h2>
                         {tournamentId && (
                             <Link
                                 to={`/stats/tournaments/${tournamentId}`}
-                                className="text-xs text-muted hover:text-fg transition-colors">
-                                Tournament Stats →
+                                className="btn btn-outline btn-sm no-underline">
+                                Tournament stats
                             </Link>
                         )}
                     </div>
                     {standings.length === 0 ? (
-                        <p className="text-faint text-sm">No standings yet</p>
+                        <p className="text-muted">No standings yet</p>
                     ) : (
-                        <table className="w-full text-sm">
+                        <div className="table-card"><table className="table [&_th]:px-1.5 [&_td]:px-1.5">
                             <thead>
-                                <tr className="text-muted text-xs">
-                                    <th className="text-left pb-2">#</th>
-                                    <th className="text-left pb-2">Player</th>
-                                    <th className="text-center pb-2">P</th>
-                                    <th className="text-center pb-2">W</th>
-                                    <th className="text-center pb-2">L</th>
-                                    <th className="text-center pb-2">LD</th>
-                                    <th className="text-center pb-2">Pts</th>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Player</th>
+                                    <th className="text-center">P</th>
+                                    <th className="text-center">W</th>
+                                    <th className="text-center">L</th>
+                                    <th className="text-center">LD</th>
+                                    <th className="text-center">Pts</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {(() => {
-                                    const cutoff = tournament?.rules.knockoutSize ?? 4
-                                    return standings.flatMap((s, i) => {
-                                        const rows = []
-                                        if (i === cutoff && cutoff < standings.length) {
-                                            rows.push(
-                                                <tr key="cutoff">
-                                                    <td colSpan={7} className="p-0">
-                                                        <div className="h-px bg-danger" />
-                                                    </td>
-                                                </tr>
-                                            )
-                                        }
-                                        const ld = s.legDifference ?? 0
-                                        rows.push(
-                                            <tr
-                                                key={s.playerId}
-                                                onClick={() => navigate(`/stats/players/${s.playerId}`)}
-                                                className={`hover:bg-surface cursor-pointer transition-colors ${i > 0 && i !== cutoff ? 'border-t border-line' : ''}`}>
-                                                <td className="py-2 text-muted">{i + 1}</td>
-                                                <td className="py-2 font-medium">{getName(s.playerId)}</td>
-                                                <td className="py-2 text-center text-muted">{s.played}</td>
-                                                <td className="py-2 text-center text-success">{s.won}</td>
-                                                <td className="py-2 text-center text-danger">{s.lost}</td>
-                                                <td className={`py-2 text-center text-xs ${ld > 0 ? 'text-success' : ld < 0 ? 'text-danger' : 'text-muted'}`}>
+                                {standings.map((s, i) => {
+                                    const ld = s.legDifference ?? 0
+                                    const belowCutoff = i === (tournament?.rules.knockoutSize ?? 4)
+                                    return (
+                                        <tr key={s.playerId} onClick={() => navigate(`/stats/players/${s.playerId}`)}
+                                            className={`cursor-pointer ${belowCutoff ? '[&>td]:border-t-danger' : ''}`}>
+                                            <td className="text-muted">{i + 1}</td>
+                                            <td className="font-semibold">{getName(s.playerId)}</td>
+                                            <td className="text-center text-muted">{s.played}</td>
+                                            <td className="text-center text-success">{s.won}</td>
+                                            <td className="text-center text-danger">{s.lost}</td>
+                                            <td className={`text-center text-xs ${ld > 0 ? 'text-success' : ld < 0 ? 'text-danger' : 'text-muted'}`}>
                                                     {ld > 0 ? `+${ld}` : ld}
-                                                </td>
-                                                <td className="py-2 text-center font-bold">{s.points}</td>
-                                            </tr>
-                                        )
-                                        return rows
-                                    })
-                                })()}
+                                            </td>
+                                            <td className="text-center font-bold">{s.points}</td>
+                                        </tr>
+                                    )
+                                })}
                             </tbody>
-                        </table>
+                        </table></div>
                     )}
+                    <div className="hidden lg:flex items-center gap-3 mt-6">
+                        <div className="bg-accent p-2 rounded-[var(--radius)]"><QRCode value={networkUrl} size={72} /></div>
+                        <div>
+                            <p className="text-muted">Scan to join</p>
+                            <p className="text-xs font-mono text-muted">{networkUrl}</p>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

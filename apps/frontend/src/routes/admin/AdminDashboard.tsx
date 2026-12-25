@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom'
 import { useTournamentStore } from '../../stores/tournament.store'
 import http from '../../api/client'
 import type { Tournament } from '@dart/shared'
-import BackButton from '../../components/ui/BackButton'
+import PageHeader from '../../components/ui/PageHeader'
+import { ConfirmDialog } from '../../components/ui/Dialog'
+import TournamentStatusBadge from '../../components/ui/TournamentStatusBadge'
 
-const NUKE_CONFIRM_WORD = 'NUKE'
+const NUKE_CONFIRM_WORD = 'DELETE'
 
 export default function AdminDashboard() {
     const navigate = useNavigate()
@@ -59,10 +61,10 @@ export default function AdminDashboard() {
             const data = JSON.parse(text)
             await http.post('/admin/backup/import', data)
             setImportFile(null)
-            setFeedback({ ok: true, msg: 'Import successful — reloading…' })
+            setFeedback({ ok: true, msg: 'Imported. Reloading…' })
             setTimeout(() => window.location.reload(), 1200)
         } catch {
-            setFeedback({ ok: false, msg: 'Import failed — check the file and try again' })
+            setFeedback({ ok: false, msg: 'Import failed. Check the file and try again.' })
             setImporting(false)
             setImportFile(null)
         }
@@ -87,11 +89,11 @@ export default function AdminDashboard() {
         setNuking(true)
         try {
             await http.delete('/admin/backup/nuke')
-            setFeedback({ ok: true, msg: 'All data wiped — reloading…' })
+            setFeedback({ ok: true, msg: 'All data deleted. Reloading…' })
             setShowNuke(false)
             setTimeout(() => window.location.reload(), 1200)
         } catch {
-            setFeedback({ ok: false, msg: 'Nuke failed' })
+            setFeedback({ ok: false, msg: 'Could not delete the data' })
             setNuking(false)
             setShowNuke(false)
         }
@@ -99,158 +101,75 @@ export default function AdminDashboard() {
 
     return (
         <div className="min-h-screen bg-bg text-fg">
-            <div className="max-w-2xl mx-auto px-4 pb-6"
-                style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
-                <div className="flex items-center justify-between mb-6">
-                    <BackButton to="/" label="Home" />
-                    <button onClick={() => navigate('/admin/players')}
-                        className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg transition-colors">
-                        Players <span className="text-faint">→</span>
-                    </button>
-                </div>
-
-                <div className="flex items-center justify-between mb-6">
-                    <h1 className="text-2xl font-bold">Tournaments</h1>
-                    <button onClick={() => navigate('/admin/tournaments/new')}
-                        className="bg-accent hover:bg-accent-dark text-accent-fg px-4 py-2 rounded-xl text-sm font-semibold transition-colors">
-                        + New
-                    </button>
-                </div>
+            <PageHeader title="Tournaments" back="/" backLabel="Home">
+                <button type="button" onClick={() => navigate('/admin/players')} className="btn btn-outline">Players</button>
+            </PageHeader>
+            <main className="max-w-2xl mx-auto p-4 flex flex-col gap-3">
+                <button type="button" onClick={() => navigate('/admin/tournaments/new')} className="btn btn-primary self-end">
+                    New tournament
+                </button>
 
                 {tournaments.length === 0 ? (
-                    <div className="bg-surface border border-line rounded-2xl p-8 text-center">
-                        <p className="text-muted">No tournaments yet</p>
+                    <p className="card p-8 text-center text-muted">No tournaments yet</p>
+                ) : tournaments.map(t => (
+                    <div key={t._id} className="card flex items-center gap-3">
+                        <button type="button" onClick={() => navigate(`/admin/tournaments/${t._id}`)}
+                            className="min-w-0 flex-1 text-left cursor-pointer">
+                            <span className="block font-semibold truncate">{t.name}</span>
+                            <span className="block text-muted">{t.players.length} players</span>
+                        </button>
+                        <TournamentStatusBadge status={t.status} />
+                        <button type="button" onClick={() => setConfirmDelete(t)} className="btn btn-danger btn-sm shrink-0">Delete</button>
                     </div>
-                ) : (
-                    <div className="flex flex-col gap-2">
-                        {tournaments.map(t => (
-                            <div key={t._id}
-                                onClick={() => navigate(`/admin/tournaments/${t._id}`)}
-                                className="bg-surface hover:bg-surface-2 border border-line cursor-pointer rounded-2xl px-5 py-4 flex items-center justify-between gap-3 transition-colors">
-                                <div className="min-w-0 flex-1">
-                                    <p className="font-semibold truncate">{t.name}</p>
-                                    <p className="text-sm text-muted mt-0.5">{t.players.length} players</p>
-                                </div>
-                                <span className={`text-xs px-2.5 py-1 rounded-full font-medium shrink-0 ${
-                                    t.status === 'active' ? 'bg-accent-soft text-success' :
-                                    'bg-surface-2 text-muted'
-                                }`}>{t.status.charAt(0).toUpperCase() + t.status.slice(1)}</span>
-                                <button
-                                    onClick={e => { e.stopPropagation(); setConfirmDelete(t) }}
-                                    className="text-faint hover:text-danger text-sm px-1 py-1 shrink-0 transition-colors">
-                                    Delete
-                                </button>
-                            </div>
-                        ))}
-                    </div>
-                )}
+                ))}
 
-                {/* Backup */}
-                <div className="mt-8 pt-6 border-t border-line">
-                    <h2 className="text-sm font-semibold text-muted uppercase tracking-wider mb-3">Data</h2>
-                    <div className="flex gap-3">
-                        <button onClick={handleExport} disabled={exporting}
-                            className="flex-1 bg-surface hover:bg-surface-2 disabled:opacity-50 border border-line text-fg font-semibold py-3 rounded-xl text-sm transition-colors">
+                <section className="mt-6 pt-4 border-t border-line">
+                    <h2 className="font-bold mb-3">Data</h2>
+                    <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={handleExport} disabled={exporting} className="btn btn-outline flex-1">
                             {exporting ? 'Exporting…' : 'Export'}
                         </button>
-                        <button onClick={() => { setFeedback(null); fileInputRef.current?.click() }}
-                            className="flex-1 bg-surface hover:bg-surface-2 border border-line text-fg font-semibold py-3 rounded-xl text-sm transition-colors">
+                        <button type="button" onClick={() => { setFeedback(null); fileInputRef.current?.click() }} className="btn btn-outline flex-1">
                             Import
                         </button>
-                        <button onClick={() => { setFeedback(null); setNukeInput(''); setShowNuke(true) }}
-                            className="flex-1 bg-surface hover:bg-danger-soft border border-line hover:border-danger text-danger font-semibold py-3 rounded-xl text-sm transition-colors">
-                            Nuke
+                        <button type="button" onClick={() => { setFeedback(null); setNukeInput(''); setShowNuke(true) }} className="btn btn-danger flex-1">
+                            Delete all data
                         </button>
                         <input ref={fileInputRef} type="file" accept=".json" className="hidden"
                             onChange={e => { const f = e.target.files?.[0]; if (f) { setImportFile(f); e.target.value = '' } }} />
                     </div>
                     {feedback && (
-                        <p className={`text-sm mt-3 text-center ${feedback.ok ? 'text-success' : 'text-danger'}`}>
-                            {feedback.msg}
-                        </p>
+                        <p className={`mt-3 text-center ${feedback.ok ? 'text-success' : 'text-danger'}`} role="status">{feedback.msg}</p>
                     )}
-                </div>
-            </div>
+                </section>
+            </main>
 
-            {/* Tournament delete confirmation */}
             {confirmDelete && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 animate-fade-in">
-                    <div className="bg-surface border border-line-strong rounded-2xl p-6 w-full max-w-sm animate-scale-in">
-                        <h2 className="text-lg font-bold mb-2">Delete tournament?</h2>
-                        <p className="text-muted text-sm mb-6">
-                            <span className="text-fg font-medium">{confirmDelete.name}</span> and all its matches and stats will be permanently deleted.
-                        </p>
-                        <div className="flex gap-3">
-                            <button onClick={() => setConfirmDelete(null)} disabled={deleting}
-                                className="flex-1 bg-surface-2 hover:bg-hover text-fg font-semibold text-sm py-2.5 rounded-xl transition-colors">
-                                Cancel
-                            </button>
-                            <button onClick={handleDeleteTournament} disabled={deleting}
-                                className="flex-1 bg-danger hover:bg-danger disabled:opacity-50 text-accent-fg font-semibold text-sm py-2.5 rounded-xl transition-colors">
-                                {deleting ? 'Deleting…' : 'Delete'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <ConfirmDialog title="Delete tournament?" confirmLabel={deleting ? 'Deleting…' : 'Delete'} busy={deleting}
+                    onConfirm={handleDeleteTournament} onCancel={() => setConfirmDelete(null)}>
+                    <p><strong>{confirmDelete.name}</strong> and all its matches and stats will be permanently deleted.</p>
+                </ConfirmDialog>
             )}
 
-            {/* Import confirmation */}
             {importFile && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 animate-fade-in">
-                    <div className="bg-surface border border-line-strong rounded-2xl p-6 w-full max-w-sm animate-scale-in">
-                        <h2 className="text-lg font-bold mb-2">Replace all data?</h2>
-                        <p className="text-muted text-sm mb-1">
-                            Importing <span className="text-fg font-medium">{importFile.name}</span> will permanently replace all current players, tournaments, matches, and stats.
-                        </p>
-                        <p className="text-muted text-xs mb-6">This cannot be undone. Export first if you want to keep the current state.</p>
-                        <div className="flex gap-3">
-                            <button onClick={() => setImportFile(null)} disabled={importing}
-                                className="flex-1 bg-surface-2 hover:bg-hover text-fg font-semibold text-sm py-2.5 rounded-xl transition-colors">
-                                Cancel
-                            </button>
-                            <button onClick={handleImportConfirm} disabled={importing}
-                                className="flex-1 bg-danger hover:bg-danger disabled:opacity-50 text-accent-fg font-semibold text-sm py-2.5 rounded-xl transition-colors">
-                                {importing ? 'Importing…' : 'Replace & Import'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <ConfirmDialog title="Replace all data?" confirmLabel={importing ? 'Importing…' : 'Replace and import'} busy={importing}
+                    onConfirm={handleImportConfirm} onCancel={() => setImportFile(null)}>
+                    <p>Importing <strong>{importFile.name}</strong> replaces all current players, tournaments, matches and stats.</p>
+                    <p className="text-muted">This cannot be undone. Export first if you want to keep the current state.</p>
+                </ConfirmDialog>
             )}
 
-            {/* Nuke confirmation */}
             {showNuke && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 animate-fade-in">
-                    <div className="bg-surface border border-danger rounded-2xl p-6 w-full max-w-sm animate-scale-in">
-                        <h2 className="text-lg font-bold mb-1 text-danger">Wipe all data</h2>
-                        <p className="text-muted text-sm mb-4">
-                            This permanently deletes every player, tournament, match, and stat. There is no undo.
-                        </p>
-                        <p className="text-muted text-xs mb-2">
-                            Type <span className="text-fg font-mono font-bold">{NUKE_CONFIRM_WORD}</span> to confirm
-                        </p>
-                        <input
-                            type="text"
-                            value={nukeInput}
+                <ConfirmDialog title="Delete all data?" confirmLabel={nuking ? 'Deleting…' : 'Delete everything'} busy={nuking}
+                    confirmDisabled={nukeInput !== NUKE_CONFIRM_WORD} onConfirm={handleNuke} onCancel={() => setShowNuke(false)}>
+                    <p>This permanently deletes every player, tournament, match and stat.</p>
+                    <label className="field">
+                        <span className="field-label">Type {NUKE_CONFIRM_WORD} to confirm</span>
+                        <input className="input font-mono" autoFocus value={nukeInput}
                             onChange={e => setNukeInput(e.target.value)}
-                            onKeyDown={e => e.key === 'Enter' && handleNuke()}
-                            placeholder={NUKE_CONFIRM_WORD}
-                            autoFocus
-                            className="w-full bg-surface-2 border border-line-strong rounded-xl px-4 py-2.5 text-fg font-mono placeholder-gray-600 outline-none focus:border-danger mb-4 transition-colors"
-                        />
-                        <div className="flex gap-3">
-                            <button onClick={() => setShowNuke(false)} disabled={nuking}
-                                className="flex-1 bg-surface-2 hover:bg-hover text-fg font-semibold text-sm py-2.5 rounded-xl transition-colors">
-                                Cancel
-                            </button>
-                            <button
-                                onClick={handleNuke}
-                                disabled={nuking || nukeInput !== NUKE_CONFIRM_WORD}
-                                className="flex-1 bg-danger hover:bg-danger disabled:opacity-30 text-accent-fg font-semibold text-sm py-2.5 rounded-xl transition-colors">
-                                {nuking ? 'Wiping…' : 'Wipe Everything'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                            onKeyDown={e => e.key === 'Enter' && handleNuke()} />
+                    </label>
+                </ConfirmDialog>
             )}
         </div>
     )
