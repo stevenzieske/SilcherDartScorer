@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- MongoDB and the backend are reachable from the host only. Before, anyone on the network could read and delete all data without the admin PIN.
+
 ### Changed
 - **Design system** — the UI now uses the T-Rext design system: design tokens (`src/tokens.css`), Plus Jakarta Sans, brand green accent, light and dark themes. Tailwind colors map to the tokens; the old light-mode override rules are gone. New "S" favicon.
 - **T-Rext components and layout** — buttons, fields, dialogs, tables, badges and switches come from the design system; every screen has the same top bar with back and theme switch. Lucide icons replace symbols and emoji. Larger tap targets on touch screens.

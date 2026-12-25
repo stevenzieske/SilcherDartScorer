@@ -121,7 +121,7 @@ pnpm install
 docker compose build
 ```
 
-First build takes ~2 minutes (installs all dependencies, compiles the shared package). Subsequent starts are fast.
+First build takes ~2 minutes (installs all dependencies, compiles the shared package). Subsequent starts are fast. Build again after pulling changes that add or update packages.
 
 ### 5 — Start the app
 
@@ -135,7 +135,7 @@ pnpm start
 | Any LAN device | http://darts.local (iOS, macOS, Windows 10+, Linux) |
 | Any LAN device (IP) | http://&lt;your-ip&gt; |
 
-The proxy answers mDNS queries for `darts.local` itself (pure Node, no `dns-sd` or Avahi needed), so it works the same on macOS, Linux and Windows. It advertises only the LAN address, not Docker bridges. To use a different hostname, set `MDNS_HOST=myname` before starting.
+The proxy answers mDNS queries for `darts.local` itself (pure Node, no `dns-sd` or Avahi needed), so it works on macOS, Linux and Windows. `pnpm start` and `pnpm dev` use Unix shell syntax, so on Windows run the commands from `package.json` one by one. It advertises only the LAN address, not Docker bridges. To use a different hostname, set `MDNS_HOST=myname` before starting.
 
 - **Port 80** needs privileges on Linux and macOS. Either start on another port (`PORT=8080 pnpm start`, then use `http://darts.local:8080`) or allow it once on Linux: `sudo sysctl net.ipv4.ip_unprivileged_port_start=80`.
 - **Android** often cannot resolve `.local` names. Use the IP address, or add a DNS entry (for example `darts.lan`) in your router or Pi-hole, with a fixed DHCP lease for the host.
@@ -150,17 +150,17 @@ Docker Compose reads these from `.env` in the project root:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `ADMIN_PIN` | `1234` | PIN for the admin area: tournaments, editing and deleting players, backup |
-| `HOST_IP` | _(auto)_ | LAN IP returned by `GET /network-ip` |
+| `HOST_IP` | _(auto)_ | LAN IP returned by `GET /network-ip` (the app itself does not use it) |
 
 The host proxy reads these from the shell (`PORT=8080 pnpm start`):
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PORT` | `80` | Port the proxy listens on |
-| `MDNS_HOST` | `darts` | mDNS hostname (advertised as `<name>.local`). The QR code on the spectator screen always shows `http://darts.local` |
+| `MDNS_HOST` | `darts` | mDNS hostname (advertised as `<name>.local`). The QR code on the spectator screen always shows `http://darts.local`, without a port, so it does not follow `MDNS_HOST` or `PORT` |
 | `UPSTREAM` | `http://127.0.0.1:5173` | Where the proxy forwards to |
 
-> **Security note**: `ADMIN_PIN` is sent as a Bearer token over plain HTTP, so change it before using a shared network. Scoring needs no PIN: anyone on the network can start, score, undo and reset matches and delete quick matches.
+> **Security note**: `ADMIN_PIN` is sent as a Bearer token over plain HTTP, so change it before using a shared network. Scoring needs no PIN: anyone on the network can start, score, undo and reset matches and delete quick matches. MongoDB (port 27017, no password) and the backend (port 3000) listen on this machine only; other devices go through the proxy.
 
 ---
 
@@ -191,7 +191,7 @@ docker compose up -d mongodb
 MONGO_URI=mongodb://localhost:27017/dart_tracker pnpm dev
 ```
 
-`pnpm dev` starts the backend, the frontend dev server and the host proxy together. All three hot-reload on file changes.
+`pnpm dev` starts the backend, the frontend dev server and the host proxy together. Backend and frontend reload on file changes; restart it after changing the proxy.
 
 ### Run tests
 
@@ -203,6 +203,7 @@ cd apps/backend && pnpm test
 cd apps/backend && MONGO_URI=mongodb://localhost:27017/dart_test pnpm test:e2e
 
 # Frontend layout and usability tests (Playwright, API and socket are mocked)
+# Once: cd apps/frontend && pnpm exec playwright install
 cd apps/frontend && pnpm test:ui
 ```
 
@@ -219,6 +220,9 @@ graph TD
     Landing --> Judge["/judge\nMatch select"]
     Landing --> QM["/quick-match\nQuick match hub"]
     Landing --> Stats["/stats\nPlayer stats"]
+    Stats --> PS["/stats/players/:id\nPlayer detail"]
+    TV --> TS["/stats/tournaments/:id\nTournament stats"]
+    QM --> QMN["/quick-match/new\nSet up quick match"]
     Landing --> Admin["/admin/login\nAdmin login"]
 
     Spectator --> TV["/spectator/tournaments/:id\nLive tournament view"]
@@ -267,7 +271,7 @@ stateDiagram-v2
   - Matches per player (e.g. 3 → each player plays ~3 league games)
   - League legs to win (e.g. 2 → first to 2 legs wins a match)
   - Knockout legs to win (e.g. 3 → best of 5 in knockout)
-  - Number of boards (parallel matches)
+  - Number of boards (saved, but matches are not assigned to boards yet)
   - Knockout size (top 4 or top 8 advance)
 
 **2. Start tournament**
@@ -285,7 +289,7 @@ stateDiagram-v2
 - Available when all league matches are complete
 - Top N players (by standing) seed into the bracket
 - Knockout legs can be overridden at this point (e.g. change from 2 to 3 legs)
-- Semi-finals created immediately; later rounds created automatically as matches complete
+- The first round (semi-finals, or quarter-finals with 8) is created immediately; later rounds created automatically as matches complete
 
 **5. Knockout play**
 - Winners advance, losers drop to consolation bracket
@@ -476,9 +480,9 @@ interface MatchEvent {
 }
 
 // Event types in order of a typical match:
-// match_started → leg_started → throw → (bust | checkout) → leg_ended
-// → leg_started → ... → match_ended
-// Also: paused, resumed, undo
+// match_started → throw | bust | checkout (one per turn) → leg_ended (after a checkout)
+// → leg_started → ... → leg_ended → match_ended
+// Defined but never recorded: paused, resumed, undo
 ```
 
 ### MatchState (in-memory, never stored)
@@ -591,7 +595,7 @@ All routes are prefixed with `/api` by the Vite server, which forwards them to t
     "matchesPerPlayer": 3,    // target league matches per player
     "groupLegsToWin": 2,      // legs to win a league match
     "knockoutLegsToWin": 3,   // legs to win a knockout match
-    "boardCount": 2,          // parallel boards available
+    "boardCount": 2,          // stored, not used yet
     "knockoutSize": 4         // 4 | 8 players advance
   }
 }
@@ -665,7 +669,7 @@ The WebSocket gateway runs on the same port as the HTTP server (multiplexed by s
 |-------|---------|------------|
 | `subscribe:tournament` | `tournamentId: string` | `tournament:{id}` |
 | `subscribe:match` | `matchId: string` | `match:{id}` |
-| `subscribe:board` | `board: number` | `board:{n}` |
+| `subscribe:board` | `board: number` | `board:{n}` (nothing is sent there yet) |
 | `subscribe:judges` | — | `judges:lobby` |
 
 ### Live dart entry (Client → Server)
