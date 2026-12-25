@@ -16,6 +16,7 @@ export declare const EVENTS: {
     readonly MATCH_RESET: "match:reset";
     readonly BOARD_UPDATED: "board:updated";
     readonly DART_IN_PROGRESS: "dart:in_progress";
+    readonly MATCH_JUDGE: "match:judge";
     readonly JUDGE_CLAIMS_UPDATED: "judge:claims_updated";
     readonly LEAGUE_STANDINGS: "league:standings";
     readonly LEAGUE_ROUND_COMPLETE: "league:round_complete";
@@ -43,6 +44,10 @@ export interface ServerToClientEvents {
         state: MatchState;
     }) => void;
     [EVENTS.DART_IN_PROGRESS]: (data: DartInProgressData) => void;
+    [EVENTS.MATCH_JUDGE]: (data: {
+        matchId: string;
+        judgeName: string;
+    }) => void;
     [EVENTS.JUDGE_CLAIMS_UPDATED]: (claims: Record<string, string>) => void;
     [EVENTS.LEAGUE_STANDINGS]: (standings: LeagueStanding[]) => void;
     [EVENTS.LEAGUE_ROUND_COMPLETE]: (data: {
@@ -73,6 +78,7 @@ export interface ClientToServerEvents {
     [EVENTS.JUDGE_CLAIM_MATCH]: (data: {
         matchId: string;
         judgeId: string;
+        judgeName?: string;
     }, ack?: (res: {
         ok: boolean;
     }) => void) => void;

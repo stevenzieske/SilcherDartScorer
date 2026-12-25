@@ -31,6 +31,7 @@ export interface Match {
   setsWon: number[]
   winnerId: string | null
   judgeId: string | null
+  judgeName?: string | null   // shown to spectators
   startedAt: string | null
   endedAt: string | null
   startingPlayerIndex: number

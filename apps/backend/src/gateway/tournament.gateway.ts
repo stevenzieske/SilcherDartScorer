@@ -7,7 +7,7 @@ import { Server, Socket } from 'socket.io'
 import { MatchEventsService } from "../modules/match-events/match-events.service";
 import { MatchDocument, MatchModel } from "../modules/matches/match.schema";
 import type { DartInProgressData, DartThrow } from "@dart/shared";
-import { EVENTS } from "@dart/shared";
+import { EVENTS, MatchStatus } from "@dart/shared";
 
 const dartBuffer = new Map<string, DartInProgressData>()
 const claims = new Map<string, { judgeId: string; socketId: string }>()  // by matchId
@@ -57,7 +57,7 @@ export class TournamentGateway implements OnGatewayInit, OnGatewayDisconnect {
 
     @SubscribeMessage(EVENTS.JUDGE_CLAIM_MATCH)
     handleJudgeClaim(
-        @MessageBody() data: { matchId: string; judgeId: string },
+        @MessageBody() data: { matchId: string; judgeId: string; judgeName?: string },
         @ConnectedSocket() client: Socket,
     ): { ok: boolean } {
         const holder = claims.get(data.matchId)
@@ -67,7 +67,24 @@ export class TournamentGateway implements OnGatewayInit, OnGatewayDisconnect {
         this.releaseClaims(client.id)
         claims.set(data.matchId, { judgeId: data.judgeId, socketId: client.id })
         this.broadcastClaims()
+        void this.saveJudgeName(data.matchId, data.judgeName)
         return { ok: true }
+    }
+
+    /** Kept with the match, so spectators still see it after the judge has left. */
+    private async saveJudgeName(matchId: string, name: unknown) {
+        const judgeName = typeof name === 'string' ? name.trim().slice(0, 30) : ''
+        // A matchId that is an object would reach the database as a query operator
+        if (!judgeName || typeof matchId !== 'string') return
+        try {
+            const match = await this.matchModel.findOneAndUpdate({ _id: matchId, isQuickMatch: false, status: { $ne: MatchStatus.Completed } }, { judgeName }).exec()
+            if (!match) return
+            const payload = { matchId, judgeName }
+            this.server.to(`match:${matchId}`).emit(EVENTS.MATCH_JUDGE, payload)
+            if (match.tournamentId) this.server.to(`tournament:${match.tournamentId}`).emit(EVENTS.MATCH_JUDGE, payload)
+        } catch (e) {
+            console.error(`Could not save the judge of match ${matchId}`, e)
+        }
     }
 
     @SubscribeMessage(EVENTS.JUDGE_RELEASE_MATCH)

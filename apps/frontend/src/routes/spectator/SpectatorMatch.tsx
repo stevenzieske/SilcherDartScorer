@@ -9,6 +9,7 @@ import PageHeader from '../../components/ui/PageHeader'
 import { CheckoutBar, DartSlots, ScorePanel } from '../../components/ui/MatchBoard'
 import Loading from '../../components/ui/Loading'
 import Celebration, { CELEBRATION_MS } from '../../components/spectator/Celebration'
+import OneEighty from '../../components/spectator/OneEighty'
 import LegThrows from '../../components/spectator/LegThrows'
 import { useOnReconnect } from '../../socket/useOnReconnect'
 
@@ -61,14 +62,21 @@ export default function SpectatorMatch() {
         const handleReset = (data: { matchId: string }) => {
             if (data.matchId !== matchId) return
             setInProgress(null)
+            setMatch(m => m && { ...m, judgeName: null })
             http.get<MatchState>(`/matches/${matchId}/state`).then(r => setMatchState(r.data)).catch(() => {})
         }
 
+        const handleJudge = (data: { matchId: string; judgeName: string }) => {
+            if (data.matchId === matchId) setMatch(m => m && { ...m, judgeName: data.judgeName })
+        }
+
+        socket.on(EVENTS.MATCH_JUDGE, handleJudge)
         socket.on(EVENTS.MATCH_RESET, handleReset)
         socket.on(EVENTS.MATCH_STATE, handleMatchState)
         socket.on(EVENTS.DART_IN_PROGRESS, handleInProgress)
 
         return () => {
+            socket.off(EVENTS.MATCH_JUDGE, handleJudge)
             socket.off(EVENTS.MATCH_RESET, handleReset)
             socket.off(EVENTS.MATCH_STATE, handleMatchState)
             socket.off(EVENTS.DART_IN_PROGRESS, handleInProgress)
@@ -80,6 +88,7 @@ export default function SpectatorMatch() {
         socket.emit(EVENTS.SUBSCRIBE_MATCH, matchId!)
         if (id) socket.emit(EVENTS.SUBSCRIBE_TOURNAMENT, id)
         http.get<MatchState>(`/matches/${matchId}/state`).then(r => setMatchState(r.data)).catch(() => {})
+        http.get<Match>(`/matches/${matchId}`).then(r => setMatch(r.data)).catch(() => {})
     })
 
     if (!match) return <Loading />
@@ -102,7 +111,10 @@ export default function SpectatorMatch() {
 
     return (
         <div className="h-[100dvh] overflow-hidden bg-bg text-fg flex flex-col">
+            <OneEighty states={matchState ? [matchState] : []} getName={getName} />
             <PageHeader back backLabel="Tournament" title={leg ? `Leg ${leg.legNumber}` : 'Match'} />
+
+            {match.judgeName && <p className="bg-surface text-xs text-muted text-center pt-2 shrink-0">Judge: {match.judgeName}</p>}
 
             <div className="bg-surface border-b border-line p-3 shrink-0 flex gap-2">
                 {match.players.map((playerId, i) => (

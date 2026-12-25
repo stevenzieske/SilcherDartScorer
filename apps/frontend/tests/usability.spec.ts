@@ -18,6 +18,7 @@ const api = (path: string) => (url: URL) => url.pathname === `/api${path}`
 async function mockSocket(page: Page, claimOk = true) {
     const sockets: WebSocketRoute[] = []
     const emitted: string[] = []
+    const claims: { judgeName?: string }[] = []
     await page.routeWebSocket(/socket\.io/, ws => {
         sockets.push(ws)
         ws.onMessage(msg => {
@@ -25,7 +26,8 @@ async function mockSocket(page: Page, claimOk = true) {
             if (text.startsWith('40')) ws.send('40{"sid":"s"}')
             else if (text.startsWith('42')) {
                 const [, ackId, json] = /^42(\d*)(.*)/.exec(text)!
-                const event = JSON.parse(json)[0]
+                const [event, data] = JSON.parse(json)
+                if (event === 'judge:claim') claims.push(data)
                 emitted.push(event)
                 if (event === 'judge:claim') ws.send(`43${ackId}[{"ok":${claimOk}}]`)
             }
@@ -33,10 +35,11 @@ async function mockSocket(page: Page, claimOk = true) {
         ws.send('0{"sid":"e","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}')
     })
     const push = (event: string, data: unknown) => sockets[sockets.length - 1].send('42' + JSON.stringify([event, data]))
-    return { emitted, push, drop: () => sockets[sockets.length - 1].close() }
+    return { emitted, claims, push, drop: () => sockets[sockets.length - 1].close() }
 }
 
 async function mockMatch(page: Page) {
+    await page.addInitScript(() => localStorage.setItem('judgeName', 'Kim'))
     await page.route(api('/players'), r => r.fulfill({ json: players }))
     await page.route(api('/matches/m1'), r => r.fulfill({ json: match }))
     await page.route(api('/matches/m1/state'), r => r.fulfill({ json: state }))
@@ -233,4 +236,36 @@ test('a nickname can be removed', async ({ page }) => {
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
 
     await expect.poll(() => body.nickname).toBe('')
+})
+
+test('a judge says their name before the match is claimed', async ({ page }) => {
+    const socket = await mockSocket(page)
+    await page.route(api('/players'), r => r.fulfill({ json: players }))
+    await page.route(api('/matches/m1'), r => r.fulfill({ json: match }))
+    await page.route(api('/matches/m1/state'), r => r.fulfill({ json: state }))
+    await page.goto('/judge/matches/m1')
+
+    await expect(page.getByLabel('Your name')).toBeVisible()
+    expect(socket.claims).toHaveLength(0)
+    await page.getByLabel('Your name').fill('  Kim  ')
+    await page.getByRole('button', { name: 'Continue' }).click()
+
+    await expect.poll(() => socket.claims.map(c => c.judgeName)).toEqual(['Kim'])
+    await expect(page.getByRole('button', { name: '20', exact: true })).toBeVisible()
+})
+
+test('the match list asks for the judge name once and lets it be changed', async ({ page }) => {
+    await mockSocket(page)
+    await page.route(api('/players'), r => r.fulfill({ json: players }))
+    await page.route(url => url.pathname === '/api/matches', r => r.fulfill({ json: [] }))
+    await page.goto('/judge')
+
+    await page.getByLabel('Your name').fill('Kim')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await expect(page.getByText('Judging as Kim')).toBeVisible()
+    await page.reload()
+    await expect(page.getByText('Judging as Kim')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Change' }).click()
+    await expect(page.getByLabel('Your name')).toHaveValue('Kim')
 })

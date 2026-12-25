@@ -59,3 +59,35 @@ describe('TournamentGateway judge claims', () => {
         expect(claims()).toEqual({ m2: 'judge-a' })
     })
 })
+
+describe('TournamentGateway judge names', () => {
+    let gateway: TournamentGateway
+    let update: jest.Mock
+    let emit: jest.Mock
+    const client = { id: 'n', join: jest.fn(), emit: jest.fn() } as unknown as Socket
+    const claim = (judgeName: unknown) =>
+        gateway.handleJudgeClaim({ matchId: 'm1', judgeId: 'j', judgeName: judgeName as string }, client)
+
+    beforeEach(() => {
+        emit = jest.fn()
+        update = jest.fn().mockReturnValue({ exec: () => Promise.resolve({ tournamentId: 't1' }) })
+        gateway = new TournamentGateway({ findOneAndUpdate: update } as never, {} as never)
+        gateway.server = { to: () => ({ emit }) } as unknown as Server
+    })
+    afterEach(() => gateway.handleDisconnect(client))
+
+    it('stores the name with the match and tells the spectators', async () => {
+        claim(`  Kim ${'x'.repeat(50)}`)
+        await new Promise(setImmediate)
+
+        const judgeName = `Kim ${'x'.repeat(26)}`
+        expect(update).toHaveBeenCalledWith({ _id: 'm1', isQuickMatch: false, status: { $ne: 'completed' } }, { judgeName })
+        expect(emit).toHaveBeenCalledWith(EVENTS.MATCH_JUDGE, { matchId: 'm1', judgeName })
+    })
+
+    it('ignores a missing, empty or malformed name', () => {
+        for (const name of [undefined, '   ', { $gt: '' }]) claim(name)
+        gateway.handleJudgeClaim({ matchId: { $ne: 'x' } as never, judgeId: 'j', judgeName: 'Kim' }, client)
+        expect(update).not.toHaveBeenCalled()
+    })
+})

@@ -18,6 +18,7 @@ exports.EVENTS = {
     MATCH_RESET: 'match:reset',
     BOARD_UPDATED: 'board:updated',
     DART_IN_PROGRESS: 'dart:in_progress',
+    MATCH_JUDGE: 'match:judge',
     // Server → Client — judges
     JUDGE_CLAIMS_UPDATED: 'judge:claims_updated',
     // Server → Client — tournament

@@ -130,3 +130,14 @@ dialog.modal::backdrop { background: var(--overlay); }
 .winner-name { animation: winner-in 0.6s ease-out 0.15s both; }
 .winner-star { font-size: 40px; line-height: 1; animation: winner-in 0.5s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } .winner-name, .winner-star { animation: none; } }
+
+/* A turn of 180, over the whole screen */
+@keyframes one-eighty-fade { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes one-eighty-slam { from { opacity: 0; transform: scale(3) rotate(-20deg); } to { opacity: 1; transform: none; } }
+@keyframes one-eighty-pulse { 50% { transform: scale(1.08); } }
+@keyframes one-eighty-ring { from { opacity: 1; transform: scale(0.2); } to { opacity: 0; transform: scale(2.4); } }
+.one-eighty { position: fixed; inset: 0; z-index: 900; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; background: rgb(0 0 0 / 0.82); animation: one-eighty-fade 3s both; }
+.one-eighty::before { content: ''; position: absolute; width: min(70vw, 420px); aspect-ratio: 1; border-radius: 50%; border: 10px solid var(--warning); animation: one-eighty-ring 1s ease-out 0.3s 2 both; }
+.one-eighty-score { font-size: min(34vw, 240px); font-weight: 800; line-height: 1; color: #ffc53d; animation: one-eighty-slam 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) both, one-eighty-pulse 0.6s ease-in-out 0.6s 3; }
+.one-eighty-name { font-size: min(8vw, 48px); font-weight: 800; color: #fff; animation: one-eighty-slam 0.5s ease-out 0.4s both; }
+@media (prefers-reduced-motion: reduce) { .one-eighty::before { display: none; } .one-eighty-score, .one-eighty-name { animation: none; } }

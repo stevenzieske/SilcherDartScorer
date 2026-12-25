@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Judges enter their name once per device. The spectator screens and the admin match list show who judges each match.
+- A turn of 180 bursts across the spectator screen.
 - The network access hint shows the firewall commands to open the port and to close it again.
 - `darts.local` also answers the IPv6 and HTTPS lookups of iPhones, and replies to the asking device directly.
 - **Spectator screen**: a knockout tree with results, a winner celebration, darts and average on live cards, and a clear marker for whose turn it is. The throws of a match are shown in one column per player.

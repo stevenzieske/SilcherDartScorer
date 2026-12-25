@@ -1,3 +1,5 @@
+import { useJudgeName } from '../../hooks/useJudgeName'
+import JudgeNameForm from '../../components/ui/JudgeNameForm'
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import http from '../../api/client'
@@ -39,6 +41,7 @@ export default function JudgeMatch() {
     const [unsent, setUnsent] = useState<{ before: string | null; turn: number } | null>(null)
     // Set while another judge holds this match
     const [refused, setRefused] = useState(false)
+    const [judgeName, setJudgeName] = useJudgeName()
     const { getName } = usePlayers()
     const playerScrollRef = useRef<HTMLDivElement>(null)
     const playerPanelRefs = useRef<(HTMLDivElement | null)[]>([])
@@ -46,11 +49,11 @@ export default function JudgeMatch() {
     useMatchSocket(id!)
 
     function claim() {
-        socket.emit(EVENTS.JUDGE_CLAIM_MATCH, { matchId: id!, judgeId: JUDGE_ID }, res => setRefused(!res.ok))
+        socket.emit(EVENTS.JUDGE_CLAIM_MATCH, { matchId: id!, judgeId: JUDGE_ID, judgeName }, res => setRefused(!res.ok))
     }
 
     useOnReconnect(() => {
-        if (match && !match.isQuickMatch) claim()
+        if (match && !match.isQuickMatch && judgeName) claim()
     })
 
     useEffect(() => {
@@ -60,11 +63,11 @@ export default function JudgeMatch() {
     // Only claim/release for non-quick matches
     useEffect(() => {
         if (!match) return
-        if (!match.isQuickMatch) {
+        if (!match.isQuickMatch && judgeName) {
             claim()
             return () => { socket.emit(EVENTS.JUDGE_RELEASE_MATCH, { matchId: id! }) }
         }
-    }, [id, match?.isQuickMatch])
+    }, [id, match?.isQuickMatch, judgeName])
 
 
     const leg = matchState?.currentLeg
@@ -179,6 +182,13 @@ export default function JudgeMatch() {
     }
 
     if (!match) return <Loading />
+
+    if (!match.isQuickMatch && !judgeName) return (
+        <div className="min-h-screen bg-bg text-fg">
+            <PageHeader title="Judge a match" back="/judge" backLabel="Match list" />
+            <main className="max-w-lg mx-auto p-4"><JudgeNameForm initial="" onSave={setJudgeName} /></main>
+        </div>
+    )
 
     const turns = leg?.turns ?? []
     const disabled = pendingDarts.length >= 3 || submitting || unsent !== null || refused

@@ -28,6 +28,7 @@ export interface Match {
     setsWon: number[];
     winnerId: string | null;
     judgeId: string | null;
+    judgeName?: string | null;
     startedAt: string | null;
     endedAt: string | null;
     startingPlayerIndex: number;

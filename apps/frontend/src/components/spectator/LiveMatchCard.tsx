@@ -36,6 +36,7 @@ export default function LiveMatchCard({ match, state, inProgress, celebrating, l
             className={`bg-surface rounded-[var(--radius-lg)] border cursor-pointer overflow-hidden transition-colors ${
                 label ? 'border-warning' : 'border-line hover:border-line-strong'}`}>
             <div className="p-4 md:p-5">
+                {match.judgeName && <p className="text-xs text-muted text-center mb-2">Judge: {match.judgeName}</p>}
                 {(label || match.board) && (
                     <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-bold text-warning-text">{label}</span>

@@ -446,5 +446,13 @@ describe('MatchesService', () => {
         await service.undo('match1', DEFAULT_RULES)
         expect(match.currentLegNumber).toBe(1)
     })
-})
 
+    it('a reset forgets who judged', async () => {
+        const match = makeMockMatch({ status: MatchStatus.Active, judgeName: 'Kim' })
+        mockFindById.mockReturnValue({ exec: jest.fn().mockResolvedValue(match) })
+        mockMatchEventsService.findAllForMatch.mockResolvedValue([])
+        Object.assign(mockMatchEventsService, { deleteAllForMatch: jest.fn() })
+        await service.reset('match1')
+        expect((match as { judgeName?: string | null }).judgeName).toBeNull()
+    })
+})

@@ -355,6 +355,7 @@ export class MatchesService {
         match.setsWon = match.players.map(() => 0) as unknown as number[]
         match.markModified('setsWon')
         match.winnerId = null
+        match.judgeName = null
         match.startedAt = null
         match.currentLegNumber = 1
         await match.save()

@@ -11,6 +11,7 @@ import { useOnReconnect } from '../../socket/useOnReconnect'
 import TournamentStatusBadge from '../../components/ui/TournamentStatusBadge'
 import LiveMatchCard from '../../components/spectator/LiveMatchCard'
 import { CELEBRATION_MS } from '../../components/spectator/Celebration'
+import OneEighty from '../../components/spectator/OneEighty'
 import Bracket from '../../components/spectator/Bracket'
 import { networkUrl, useNetworkStatus } from '../../hooks/useNetworkStatus'
 
@@ -111,6 +112,9 @@ export default function TournamentView() {
             }
         }
 
+        const handleJudge = ({ matchId, judgeName }: { matchId: string; judgeName: string }) =>
+            setAllMatches(prev => prev.map(m => m._id === matchId ? { ...m, judgeName } : m))
+
         const handleInProgress = (data: DartInProgressData) =>
             setInProgressByMatch(prev => ({ ...prev, [data.matchId]: data }))
 
@@ -127,7 +131,7 @@ export default function TournamentView() {
         const handleReset = ({ matchId }: { matchId: string }) => {
             endCelebration(matchId)
             setAllMatches(prev => prev.map(m =>
-                m._id === matchId ? { ...m, status: MatchStatus.Pending, winnerId: null, legsWon: [0, 0] } : m
+                m._id === matchId ? { ...m, status: MatchStatus.Pending, winnerId: null, judgeName: null, legsWon: [0, 0] } : m
             ))
             setMatchStates(prev => { const n = { ...prev }; delete n[matchId]; return n })
             setInProgressByMatch(prev => { const n = { ...prev }; delete n[matchId]; return n })
@@ -156,6 +160,7 @@ export default function TournamentView() {
 
         socket.on(EVENTS.LEAGUE_STANDINGS, handleStandings)
         socket.on(EVENTS.MATCH_STATE, handleMatchState)
+        socket.on(EVENTS.MATCH_JUDGE, handleJudge)
         socket.on(EVENTS.DART_IN_PROGRESS, handleInProgress)
         socket.on(EVENTS.MATCH_STARTED, handleMatchStarted)
         socket.on(EVENTS.MATCH_RESET, handleReset)
@@ -166,6 +171,7 @@ export default function TournamentView() {
         return () => {
             socket.off(EVENTS.LEAGUE_STANDINGS, handleStandings)
             socket.off(EVENTS.MATCH_STATE, handleMatchState)
+            socket.off(EVENTS.MATCH_JUDGE, handleJudge)
             socket.off(EVENTS.DART_IN_PROGRESS, handleInProgress)
             socket.off(EVENTS.MATCH_STARTED, handleMatchStarted)
             socket.off(EVENTS.MATCH_RESET, handleReset)
@@ -229,6 +235,7 @@ export default function TournamentView() {
 
     return (
         <div className="min-h-screen bg-bg text-fg flex flex-col">
+            <OneEighty states={Object.values(matchStates)} getName={getName} />
             <PageHeader title={tournament?.name ?? 'Tournament'} back="/" backLabel="Home">
                 {tournament && <TournamentStatusBadge status={tournament.status} />}
             </PageHeader>
@@ -344,7 +351,9 @@ export default function TournamentView() {
                                         {completedKo.map(m => (
                                             <div key={m._id}
                                                 onClick={() => tournamentId && navigate(`/spectator/tournaments/${tournamentId}/matches/${m._id}`)}
-                                                className="card border-warning cursor-pointer flex items-center justify-between transition-colors">
+                                                className="card border-warning cursor-pointer transition-colors">
+                                                {m.judgeName && <p className="text-xs text-muted mb-1">Judge: {m.judgeName}</p>}
+                                                <div className="flex items-center justify-between">
                                                 <div className="flex items-center gap-1 text-sm">
                                                     {m.players.map((pid, i) => (
                                                         <span key={pid} className={`font-medium ${m.winnerId === pid ? 'text-warning-text' : 'text-muted'}`}>
@@ -357,6 +366,7 @@ export default function TournamentView() {
                                                     <span className="badge badge-warning">
                                                         {matchRoundLabel(m)}
                                                     </span>
+                                                </div>
                                                 </div>
                                             </div>
                                         ))}
@@ -373,7 +383,9 @@ export default function TournamentView() {
                                         {completedLg.map(m => (
                                             <div key={m._id}
                                                 onClick={() => tournamentId && navigate(`/spectator/tournaments/${tournamentId}/matches/${m._id}`)}
-                                                className="card cursor-pointer flex items-center justify-between transition-colors">
+                                                className="card cursor-pointer transition-colors">
+                                                {m.judgeName && <p className="text-xs text-muted mb-1">Judge: {m.judgeName}</p>}
+                                                <div className="flex items-center justify-between">
                                                 <div className="flex items-center gap-1 text-sm">
                                                     {m.players.map((pid, i) => (
                                                         <span key={pid} className={`font-medium ${m.winnerId === pid ? 'text-fg' : 'text-muted'}`}>
@@ -384,6 +396,7 @@ export default function TournamentView() {
                                                 <span className="text-xs text-muted shrink-0 ml-3">
                                                     {m.legsWon?.[0]}–{m.legsWon?.[1]}
                                                 </span>
+                                                </div>
                                             </div>
                                         ))}
                                     </div>

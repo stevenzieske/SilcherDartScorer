@@ -31,8 +31,8 @@ Silcher Dart Scorer manages competitive darts tournaments end-to-end:
 
 - **League phase** — Round-robin scheduler, configurable matches per player, live standings
 - **Knockout phase** — Top 4 or 8 players advance; consolation bracket gives every player a second match
-- **Live judging** — Mobile-friendly dart input pad; only one judge per match at a time
-- **Spectator views** — Live scores, darts and average, checkout hints, knockout tree, winner celebration
+- **Live judging** — Mobile-friendly dart input pad; only one judge per match at a time. Judges give their name, shown with each match
+- **Spectator views** — Live scores, darts and average, checkout hints, knockout tree, winner celebration, 180 animation
 - **Stats** — Career averages, 180s, highest checkout, per-tournament history
 
 Match state is derived from an event log, so a turn can be undone and a screen can be reloaded at any time.

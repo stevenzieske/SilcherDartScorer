@@ -254,3 +254,95 @@ test('the tree counts the legs of a live knockout match', async ({ page }) => {
 
     await expect(page.getByTestId('bracket-m1')).toContainText('Alice1')
 })
+
+// ── Judge name and 180 ───────────────────────────────────────────────────────
+
+for (const [screen, url] of [['overview', '/spectator/tournaments/t1'], ['match', '/spectator/tournaments/t1/matches/m1']]) {
+    test(`the ${screen} screen shows who judges and follows a change`, async ({ page }) => {
+        const socket = await mockSocket(page)
+        await mockTournament(page, {}, [{ ...match, judgeName: 'Kim' }])
+        await page.route(api('/matches/m1'), r => r.fulfill({ json: { ...match, judgeName: 'Kim' } }))
+        await page.goto(url)
+        await expect(page.getByText('Judge: Kim')).toBeVisible()
+        await expect.poll(() => socket.emitted).toContain('subscribe:match')
+
+        socket.push('match:judge', { matchId: 'm1', judgeName: 'Robin' })
+
+        await expect(page.getByText('Judge: Robin')).toBeVisible()
+    })
+
+    const withTurns = (...turns: object[]) => ({ ...state, currentLeg: { ...state.currentLeg, turns: [...state.currentLeg.turns, ...turns] } })
+    const max = { ...turn('p2', 'T20', 180, 321), isBust: false }
+
+    test(`the ${screen} screen celebrates a 180`, async ({ page }) => {
+        const socket = await mockSocket(page)
+        await mockTournament(page)
+        await page.goto(url)
+        await expect(page.getByText('441').first()).toBeVisible()
+        await expect.poll(() => socket.emitted).toContain('subscribe:match')
+
+        socket.push('match:state', withTurns(max))
+
+        await expect(page.getByTestId('one-eighty')).toContainText('180')
+        await expect(page.getByTestId('one-eighty')).toContainText('Bob')
+        await expect(page.getByTestId('one-eighty')).toHaveCount(0, { timeout: 6000 })
+    })
+
+    test(`the ${screen} screen does not repeat a 180 on load or after an undo`, async ({ page }) => {
+        const socket = await mockSocket(page)
+        await mockTournament(page)
+        await page.route(api('/matches/m1/state'), r => r.fulfill({ json: withTurns(max) }))
+        await page.goto(url)
+        await expect(page.getByText('441').first()).toBeVisible()
+        await expect.poll(() => socket.emitted).toContain('subscribe:match')
+        await expect(page.getByTestId('one-eighty')).toHaveCount(0)
+
+        socket.push('match:state', withTurns(max, turn('p1', 'T20', 60, 381)))
+        socket.push('match:state', withTurns(max)) // that turn is undone, the 180 is the last one again
+        await page.waitForTimeout(500)
+
+        await expect(page.getByTestId('one-eighty')).toHaveCount(0)
+    })
+}
+
+test('a finished match keeps its judge', async ({ page }) => {
+    await mockSocket(page)
+    await mockTournament(page, {}, [{ ...match, status: 'completed', winnerId: 'p1', legsWon: [2, 0], judgeName: 'Kim' }])
+    await page.goto('/spectator/tournaments/t1')
+
+    await expect(page.getByText('Judge: Kim')).toBeVisible()
+})
+
+test('a 180 that wins a leg is celebrated too', async ({ page }) => {
+    const socket = await mockSocket(page)
+    await mockTournament(page)
+    await page.goto('/spectator/tournaments/t1')
+    await expect(page.getByText('441').first()).toBeVisible()
+    await expect.poll(() => socket.emitted).toContain('subscribe:match')
+
+    // Without double out: the winning turn is in the leg before, the new leg is empty
+    const won = { ...state.currentLeg, turns: [...state.currentLeg.turns, turn('p2', 'T20', 180, 0)] }
+    socket.push('match:state', { ...state, previousLegs: [won],
+        currentLeg: { legNumber: 2, currentPlayerIndex: 0, remaining: [501, 501], turns: [] } })
+
+    await expect(page.getByTestId('one-eighty')).toContainText('Bob')
+})
+
+test('the match screen reloads the judge after a dropped connection', async ({ page }) => {
+    let judgeName = 'Kim'
+    const sockets: WebSocketRoute[] = []
+    await page.routeWebSocket(/socket\.io/, ws => {
+        sockets.push(ws)
+        ws.onMessage(msg => { if (String(msg).startsWith('40')) ws.send('40{"sid":"s"}') })
+        ws.send('0{"sid":"e","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}')
+    })
+    await mockTournament(page)
+    await page.route(api('/matches/m1'), r => r.fulfill({ json: { ...match, judgeName } }))
+    await page.goto('/spectator/tournaments/t1/matches/m1')
+    await expect(page.getByText('Judge: Kim')).toBeVisible()
+
+    judgeName = 'Robin'
+    await sockets[sockets.length - 1].close()
+
+    await expect(page.getByText('Judge: Robin')).toBeVisible()
+})

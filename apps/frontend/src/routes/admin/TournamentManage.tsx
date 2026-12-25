@@ -217,6 +217,7 @@ export default function TournamentManage() {
                                             <div className="min-w-0 flex-1">
                                                 <p className="font-semibold truncate">
                                                     {match ? match.players.map(pid => getName(pid)).join(' vs ') : `Match ${sm.matchOrder}`}
+                                                    {match?.judgeName && <span className="block text-xs text-muted">Judge: {match.judgeName}</span>}
                                                 </p>
                                                 {match && <div>{statusBadge(match)}</div>}
                                             </div>
