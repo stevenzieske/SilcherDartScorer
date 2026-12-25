@@ -4,6 +4,7 @@ import { create } from 'zustand'
 export interface Show {
     id: string
     kind: '180' | 'leg' | 'match'
+    matchId: string
     playerId: string
     ms: number
     score?: string

@@ -10,8 +10,7 @@ import PageHeader from '../../components/ui/PageHeader'
 import { useOnReconnect } from '../../socket/useOnReconnect'
 import TournamentStatusBadge from '../../components/ui/TournamentStatusBadge'
 import LiveMatchCard from '../../components/spectator/LiveMatchCard'
-import { CELEBRATION_MS } from '../../components/spectator/Celebration'
-import Celebrations from '../../components/spectator/Celebrations'
+import Celebrations, { MATCH_WIN_MS } from '../../components/spectator/Celebrations'
 import { useShows } from '../../stores/show.store'
 import Bracket from '../../components/spectator/Bracket'
 import { networkUrl, useNetworkStatus } from '../../hooks/useNetworkStatus'
@@ -41,7 +40,7 @@ export default function TournamentView() {
 
     useEffect(() => {
         for (const state of Object.values(finished)) play({
-            id: `match-${state.matchId}`, kind: 'match', playerId: state.winnerId ?? '', ms: CELEBRATION_MS,
+            id: `match-${state.matchId}`, kind: 'match', matchId: state.matchId, playerId: state.winnerId ?? '', ms: MATCH_WIN_MS,
             done: () => {
                 endCelebration(state.matchId)
                 setAllMatches(prev => prev.map(m =>
@@ -227,7 +226,7 @@ export default function TournamentView() {
 
     const liveCard = (m: Match) => (
         <LiveMatchCard key={m._id} match={m} state={matchStates[m._id]} inProgress={inProgressByMatch[m._id]}
-            winner={show?.id === `match-${m._id}` ? show.playerId : undefined} label={isKnockout(m) ? matchRoundLabel(m) : undefined}
+            legWin={show?.kind === 'leg' && show.matchId === m._id ? show : undefined} label={isKnockout(m) ? matchRoundLabel(m) : undefined}
             getName={getName} onOpen={() => openMatch(m._id)} />
     )
 

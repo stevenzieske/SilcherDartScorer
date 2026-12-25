@@ -66,7 +66,7 @@ test('a finished match is celebrated', async ({ page }) => {
 
     socket.push('match:state', { ...state, status: 'match_complete', winnerId: 'p1', legsWon: [2, 1] })
 
-    await expect(page.getByTestId('celebration')).toContainText('Alice')
+    await expect(page.getByTestId('match-win')).toContainText('Alice')
 })
 
 test('the throws of a match are in one column per player', async ({ page }) => {
@@ -206,7 +206,7 @@ async function finishMatch(page: Page) {
     await expect(page.getByTestId('player-p1')).toBeVisible()
     await expect.poll(() => socket.emitted).toContain('subscribe:match')
     socket.push('match:state', finished)
-    await expect(page.getByTestId('celebration')).toBeVisible()
+    await expect(page.getByTestId('match-win')).toBeVisible()
     return socket
 }
 
@@ -218,7 +218,7 @@ for (const [correction, event, data] of [
         const socket = await finishMatch(page)
 
         socket.push(event, data)
-        await expect(page.getByTestId('celebration')).toHaveCount(0)
+        await expect(page.getByTestId('match-win')).toHaveCount(0)
         await page.waitForTimeout(5500)
 
         await expect(page.getByRole('heading', { name: 'Completed' })).toHaveCount(0)
@@ -325,6 +325,21 @@ for (const [screen, url] of [['overview', '/spectator/tournaments/t1'], ['match'
     })
 }
 
+test('a won leg is shown in the match card, a won match over the whole screen', async ({ page }) => {
+    const socket = await mockSocket(page)
+    await mockTournament(page)
+    await page.goto('/spectator/tournaments/t1')
+    await expect(page.getByText('441').first()).toBeVisible()
+    await expect.poll(() => socket.emitted).toContain('subscribe:match')
+    const next = { ...state, legsWon: [0, 1], previousLegs: [state.currentLeg], currentLeg: { ...state.currentLeg, legNumber: 2, turns: [] } }
+
+    socket.push('match:state', next)
+
+    await expect(page.getByTestId('leg-win')).toHaveCSS('position', 'relative')
+    socket.push('match:state', { ...next, status: 'match_complete', winnerId: 'p2', legsWon: [0, 2] })
+    await expect(page.getByTestId('match-win')).toHaveCSS('position', 'fixed', { timeout: 5000 })
+})
+
 test('the leg that wins the match leaves the screen to the winner', async ({ page }) => {
     const socket = await mockSocket(page)
     await mockTournament(page)
@@ -334,7 +349,7 @@ test('the leg that wins the match leaves the screen to the winner', async ({ pag
 
     socket.push('match:state', { ...state, status: 'match_complete', winnerId: 'p2', legsWon: [0, 1] })
 
-    await expect(page.getByTestId('celebration')).toBeVisible()
+    await expect(page.getByTestId('match-win')).toBeVisible()
     await expect(page.getByTestId('leg-win')).toHaveCount(0)
 })
 
@@ -409,8 +424,8 @@ for (const [screen, url] of [['overview', '/spectator/tournaments/t1'], ['match'
         socket.push('match:state', { ...state, currentLeg: last, status: 'match_complete', winnerId: 'p2', legsWon: [0, 2] })
 
         await expect(page.getByTestId('one-eighty')).toBeVisible()
-        await expect(page.getByTestId('celebration')).toHaveCount(0)
-        await expect(page.getByTestId('celebration')).toBeVisible({ timeout: 5000 })
+        await expect(page.getByTestId('match-win')).toHaveCount(0)
+        await expect(page.getByTestId('match-win')).toBeVisible({ timeout: 5000 })
         await expect(page.getByTestId('one-eighty')).toHaveCount(0)
     })
 }

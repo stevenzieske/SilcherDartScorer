@@ -8,8 +8,8 @@ import type { Match, MatchState, DartInProgressData } from '@dart/shared'
 import PageHeader from '../../components/ui/PageHeader'
 import { CheckoutBar, DartSlots, ScorePanel } from '../../components/ui/MatchBoard'
 import Loading from '../../components/ui/Loading'
-import Celebration, { CELEBRATION_MS } from '../../components/spectator/Celebration'
-import Celebrations from '../../components/spectator/Celebrations'
+import Celebration from '../../components/spectator/Celebration'
+import Celebrations, { MATCH_WIN_MS } from '../../components/spectator/Celebrations'
 import { useShows } from '../../stores/show.store'
 import LegThrows from '../../components/spectator/LegThrows'
 import { useOnReconnect } from '../../socket/useOnReconnect'
@@ -25,13 +25,13 @@ export default function SpectatorMatch() {
     // Prevents a slow HTTP response from overwriting a fresher state already delivered via socket
     const socketStateReceived = useRef(false)
 
-    const showing = useShows(s => s.queue[0]?.id === `match-${matchId}`)
+    const legWin = useShows(s => s.queue[0]?.kind === 'leg' && s.queue[0].matchId === matchId ? s.queue[0] : undefined)
 
     useEffect(() => {
         if (matchState?.status !== 'match_complete' || !id || alreadyCompleteOnLoad.current) return
         const { play, drop } = useShows.getState()
         play({
-            id: `match-${matchId}`, kind: 'match', playerId: matchState.winnerId ?? '', ms: CELEBRATION_MS,
+            id: `match-${matchId}`, kind: 'match', matchId: matchId!, playerId: matchState.winnerId ?? '', ms: MATCH_WIN_MS,
             done: () => navigate(`/spectator/tournaments/${id}`),
         })
         return () => drop(`match-${matchId}`)
@@ -139,17 +139,21 @@ export default function SpectatorMatch() {
             {/* Turn history */}
             <div className="flex-1 overflow-y-auto"
                 style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-                {matchState?.winnerId && (matchState.status === 'match_complete' && !alreadyCompleteOnLoad.current ? showing && (
+                {legWin && (
                     <div className="border-b border-line">
-                        <Celebration winner={getName(matchState.winnerId)} />
-                        <p className="text-xs text-muted text-center pb-3">Returning to overview…</p>
+                        <Celebration winner={getName(legWin.playerId)} score={legWin.score ?? ''} />
                     </div>
-                ) : (
+                )}
+
+                {matchState?.winnerId && (
                     <div className="py-5 text-center border-b border-line animate-slide-up">
                         <p className="text-muted mb-1">Winner</p>
                         <p className="text-2xl font-bold">{getName(matchState.winnerId)}</p>
+                        {matchState.status === 'match_complete' && !alreadyCompleteOnLoad.current && (
+                            <p className="text-xs text-muted mt-1">Returning to overview…</p>
+                        )}
                     </div>
-                ))}
+                )}
 
                 {turns.length === 0 && previousLegs.length === 0 && !matchState?.winnerId && (
                     <div className="flex items-center justify-center py-10">

@@ -3,19 +3,19 @@ import type { DartInProgressData, Match, MatchState } from '@dart/shared'
 import { CheckoutBar, playerStats } from '../ui/MatchBoard'
 import Celebration from './Celebration'
 
-export default function LiveMatchCard({ match, state, inProgress, winner, label, getName, onOpen }: {
+export default function LiveMatchCard({ match, state, inProgress, legWin, label, getName, onOpen }: {
     match: Match
     state?: MatchState
     inProgress?: DartInProgressData
-    winner?: string
+    legWin?: { playerId: string; score?: string }
     label?: string
     getName: (id: string) => string
     onOpen: () => void
 }) {
-    if (winner) {
+    if (legWin) {
         return (
-            <div className="celebrating bg-surface rounded-[var(--radius-lg)] border-2 border-warning overflow-hidden">
-                <Celebration winner={getName(winner)} />
+            <div className="bg-surface rounded-[var(--radius-lg)] border-2 border-success overflow-hidden">
+                <Celebration winner={getName(legWin.playerId)} score={legWin.score ?? ''} />
             </div>
         )
     }
