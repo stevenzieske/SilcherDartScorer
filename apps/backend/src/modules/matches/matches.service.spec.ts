@@ -81,6 +81,8 @@ describe('MatchesService', () => {
         deleteLastThrow: jest.Mock
     }
     let mockEventEmitter: { emit: jest.Mock }
+    let tournamentModel: { findById: jest.Mock }
+    let matchModel: object
 
     beforeEach(async () => {
         mockFindById = jest.fn()
@@ -113,6 +115,8 @@ describe('MatchesService', () => {
         }).compile()
 
         service = module.get(MatchesService)
+        tournamentModel = module.get(getModelToken(TournamentModel.name))
+        matchModel = module.get(getModelToken(MatchModel.name))
     })
 
     // ── findOne ───────────────────────────────────────────────────────────────
@@ -377,4 +381,69 @@ describe('MatchesService', () => {
             await expect(service.resume('match1')).rejects.toThrow(BadRequestException)
         })
     })
+
+    // ── knockout reset / undo ─────────────────────────────────────────────────
+
+    describe('knockout results', () => {
+        const slot = (matchId: string, winnerId: string | null, playsFor: number | null = null) =>
+            ({ slotIndex: 1, matchId, player1: 'p1', player2: 'p2', winnerId, loserId: winnerId && 'p2', isBye: false, playsFor })
+
+        function setup(finalStatus: MatchStatus) {
+            const semi = makeMockMatch({ status: MatchStatus.Completed, winnerId: 'p1', leagueRound: null, roundNumber: 1, slotIndex: 1 })
+            const final = makeMockMatch({ status: finalStatus })
+            mockFindById.mockImplementation((id: string) => ({ exec: jest.fn().mockResolvedValue(id === 'final' ? final : semi) }))
+            const tournament = {
+                status: 'active', phase: 'knockout', rules: { knockoutSize: 4 }, placements: {},
+                knockoutRounds: [
+                    { roundNumber: 1, roundName: 'Semi-Finals', bracketSide: 'winners', slots: [slot('match1', 'p1')] },
+                    { roundNumber: 2, roundName: 'Final', bracketSide: 'winners', slots: [slot('final', null, 1)] },
+                ],
+                markModified: jest.fn(),
+                save: jest.fn(),
+            }
+            tournamentModel.findById.mockReturnValue({ exec: jest.fn().mockResolvedValue(tournament) })
+            mockMatchEventsService.findAllForMatch.mockResolvedValue([])
+            Object.assign(mockMatchEventsService, { deleteAllForMatch: jest.fn() })
+            Object.assign(matchModel, { findByIdAndDelete: jest.fn().mockReturnValue({ exec: jest.fn() }) })
+            return { tournament, semi }
+        }
+
+        it('reset removes the winner from the bracket', async () => {
+            const { tournament } = setup(MatchStatus.Pending)
+            await service.reset('match1')
+            expect(tournament.knockoutRounds[0].slots[0].winnerId).toBeNull()
+            expect(tournament.knockoutRounds[1].slots[0].matchId).toBeNull()
+        })
+
+        it.each(['reset', 'undo'] as const)('%s is refused once a follow-up match has started', async (action) => {
+            setup(MatchStatus.Completed)
+            const run = action === 'reset' ? service.reset('match1') : service.undo('match1', DEFAULT_RULES)
+            await expect(run).rejects.toThrow(BadRequestException)
+            expect(mockMatchEventsService.deleteLastThrow).not.toHaveBeenCalled()
+            expect((mockMatchEventsService as unknown as { deleteAllForMatch: jest.Mock }).deleteAllForMatch).not.toHaveBeenCalled()
+        })
+    })
+
+    it('starting a match twice at once records one start', async () => {
+        // Like the database: every read is a new document, a save changes what later reads see
+        let stored = MatchStatus.Pending
+        mockFindById.mockImplementation(() => {
+            const match = makeMockMatch({ status: stored })
+            match.save.mockImplementation(async function (this: { status: MatchStatus }) { stored = this.status })
+            return { exec: jest.fn().mockResolvedValue(match) }
+        })
+        const results = await Promise.allSettled([service.start('match1'), service.start('match1')])
+        expect(results.map(r => r.status)).toEqual(['fulfilled', 'rejected'])
+        expect(mockMatchEventsService.append).toHaveBeenCalledTimes(1)
+    })
+
+    it('undo of a leg-winning turn goes back to that leg', async () => {
+        const match = makeMockMatch({ currentLegNumber: 2 })
+        mockFindById.mockReturnValue({ exec: jest.fn().mockResolvedValue(match) })
+        mockMatchEventsService.deleteLastThrow.mockResolvedValue({ data: null })
+        mockMatchEventsService.findAllForMatch.mockResolvedValue([])
+        await service.undo('match1', DEFAULT_RULES)
+        expect(match.currentLegNumber).toBe(1)
+    })
 })
+

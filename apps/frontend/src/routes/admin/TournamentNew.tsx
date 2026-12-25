@@ -41,7 +41,7 @@ export default function TournamentNew() {
 
     async function submit() {
         if (!name.trim()) return setError('Tournament name is required')
-        if (selectedIds.length < 4) return setError('Select at least 4 players')
+        if (selectedIds.length < knockoutSize) return setError(`Select at least ${knockoutSize} players`)
         const boards = parseInt(boardCount)
         if (!boards || boards < 1) return setError('Board count must be at least 1')
         const mpp = parseInt(matchesPerPlayer)
@@ -85,7 +85,7 @@ export default function TournamentNew() {
             <main className="max-w-lg mx-auto p-4 flex flex-col gap-4 animate-slide-up">
                 <label className="field">
                     <span className="field-label">Tournament name</span>
-                    <input value={name} onChange={e => setName(e.target.value)} className="input" />
+                    <input value={name} maxLength={100} onChange={e => setName(e.target.value)} className="input" />
                 </label>
 
                 <ScorePicker value={startingScore} onChange={setStartingScore} />

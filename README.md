@@ -35,7 +35,7 @@ Silcher Dart Scorer manages competitive darts tournaments end-to-end:
 - **Spectator views** — Live scores, checkout hints, animated match cards
 - **Stats** — Career averages, 180s, highest checkout, per-tournament history
 
-All state is derived from an immutable event log — undo is always safe and nothing is lost.
+Match state is derived from an event log, so a turn can be undone and a screen can be reloaded at any time.
 
 ---
 
@@ -106,13 +106,13 @@ cd SilcherDartScorer
 ### 2 — Create environment file
 
 ```bash
-cp .env.example .env   # or create .env manually (see Configuration)
+echo 'ADMIN_PIN=choose-a-pin' > .env   # see Configuration
 ```
 
-### 3 — Install proxy dependencies
+### 3 — Install dependencies (the host proxy needs them)
 
 ```bash
-cd apps/proxy && npm install && cd ../..
+pnpm install
 ```
 
 ### 4 — Build Docker images
@@ -145,17 +145,22 @@ The proxy answers mDNS queries for `darts.local` itself (pure Node, no `dns-sd` 
 
 ## Configuration
 
-All configuration lives in `.env` at the project root.
+Docker Compose reads these from `.env` in the project root:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `MONGO_URI` | `mongodb://mongodb:27017/dart_tracker` | MongoDB connection string |
-| `ADMIN_PIN` | `1234` | PIN required for the admin area and judge functions |
-| `HOST_IP` | _(auto)_ | LAN IP shown as QR code on the spectator screen; auto-detected if unset |
-| `MDNS_HOST` | `darts` | mDNS hostname (advertised as `<name>.local` on the LAN) |
-| `PORT` | `80` | Port the host proxy listens on |
+| `ADMIN_PIN` | `1234` | PIN for the admin area: tournaments, editing and deleting players, backup |
+| `HOST_IP` | _(auto)_ | LAN IP returned by `GET /network-ip` |
 
-> **Security note**: `ADMIN_PIN` is sent as a Bearer token. Change this before using on any shared network.
+The host proxy reads these from the shell (`PORT=8080 pnpm start`):
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `PORT` | `80` | Port the proxy listens on |
+| `MDNS_HOST` | `darts` | mDNS hostname (advertised as `<name>.local`). The QR code on the spectator screen always shows `http://darts.local` |
+| `UPSTREAM` | `http://127.0.0.1:5173` | Where the proxy forwards to |
+
+> **Security note**: `ADMIN_PIN` is sent as a Bearer token over plain HTTP, so change it before using a shared network. Scoring needs no PIN: anyone on the network can start, score, undo and reset matches and delete quick matches.
 
 ---
 
@@ -177,23 +182,27 @@ docker logs -f dart-frontend
 
 ### Development (hot-reload)
 
-```bash
-# Terminal 1 — shared package (must build first, re-run after shared changes)
-cd packages/shared && pnpm build
+The backend needs `MONGO_URI`; the root `.env` is not read outside Docker.
 
-# Terminal 2 — all services + proxy
-pnpm dev
+```bash
+pnpm install
+pnpm --filter @dart/shared build      # re-run after changes in packages/shared
+docker compose up -d mongodb
+MONGO_URI=mongodb://localhost:27017/dart_tracker pnpm dev
 ```
 
-`pnpm dev` starts the backend, frontend dev server, and the host proxy together. All three hot-reload on file changes.
+`pnpm dev` starts the backend, the frontend dev server and the host proxy together. All three hot-reload on file changes.
 
 ### Run tests
 
 ```bash
-# Backend unit + integration tests
+# Backend unit tests (no database needed)
 cd apps/backend && pnpm test
 
-# Frontend UI/layout tests (Playwright)
+# Backend end-to-end test (needs MongoDB and MONGO_URI)
+cd apps/backend && MONGO_URI=mongodb://localhost:27017/dart_test pnpm test:e2e
+
+# Frontend layout and usability tests (Playwright, API and socket are mocked)
 cd apps/frontend && pnpm test:ui
 ```
 
@@ -251,7 +260,7 @@ stateDiagram-v2
 ### Step-by-step
 
 **1. Create tournament** (`/admin/tournaments/new`)
-- Enter name, select players (minimum 4)
+- Enter name, select players (minimum 4; a top 8 knockout needs 8)
 - Configure rules:
   - Starting score: 301, 501, or 701
   - Double In / Double Out toggles
@@ -282,10 +291,12 @@ stateDiagram-v2
 - Winners advance, losers drop to consolation bracket
 - Bracket auto-advances when a match completes
 - Placements (1st, 3rd, 5th, 7th) recorded automatically
+- A finished knockout match can be reset or undone only while the matches that follow from it have not started. Reset those first
 
 **6. Complete**
 - Triggered automatically when all bracket positions are decided
 - Can also be triggered manually by admin
+- Deleting a tournament removes its unfinished matches. Finished matches stay in the player stats as "Deleted tournament"
 
 ---
 
@@ -324,11 +335,11 @@ flowchart TD
 
 ### Event sourcing
 
-Every action creates an immutable `MatchEvent` in the database. The current `MatchState` is always rebuilt by replaying events from sequence 1. This means:
+Every turn creates a `MatchEvent` in the database. The current `MatchState` is always rebuilt by replaying events from sequence 1. This means:
 
 - **Undo** = delete last throw event (and any system events after it) → replay remaining events
 - **State recovery** = replay from DB at any point (e.g. after page refresh)
-- **No data loss** = the full history is always preserved
+- **Reset** = delete all events of the match
 
 ```mermaid
 sequenceDiagram
@@ -537,7 +548,7 @@ graph TD
 
 ## API Reference
 
-All routes are prefixed with `/api` (via the Vite reverse proxy in development, or Nginx/direct in production).
+All routes are prefixed with `/api` by the Vite server, which forwards them to the backend. Invalid input is answered with `400`, an unknown or malformed id with `404`.
 
 ### Auth
 
@@ -551,8 +562,8 @@ All routes are prefixed with `/api` (via the Vite reverse proxy in development, 
 |--------|------|-------|------|-------------|
 | `GET` | `/players` | — | — | List all players |
 | `GET` | `/players/:id` | — | — | Get single player |
-| `POST` | `/players` | Admin | `{name, nickname?, avatarColor}` | Create player |
-| `PATCH` | `/players/:id` | Admin | partial | Update player |
+| `POST` | `/players` | — | `{name, nickname?, avatarColor}` | Create player (name up to 50, nickname up to 30 characters, color `#rrggbb`) |
+| `PATCH` | `/players/:id` | Admin | partial | Update player; an empty `nickname` removes it |
 | `DELETE` | `/players/:id` | Admin | — | Delete player |
 
 ### Tournaments
@@ -563,7 +574,7 @@ All routes are prefixed with `/api` (via the Vite reverse proxy in development, 
 | `GET` | `/tournaments/:id` | — | — | Get single tournament |
 | `POST` | `/tournaments` | Admin | `CreateTournamentDto` | Create tournament |
 | `POST` | `/tournaments/:id/start` | Admin | — | Start league phase |
-| `POST` | `/tournaments/:id/advance-knockout` | Admin | `{knockoutLegsToWin?}` | Advance to knockout |
+| `POST` | `/tournaments/:id/advance-knockout` | Admin | `{knockoutLegsToWin?}` | Advance to knockout; `400` while league matches are open |
 | `POST` | `/tournaments/:id/complete` | Admin | — | Mark completed |
 | `DELETE` | `/tournaments/:id` | Admin | — | Delete tournament |
 
@@ -599,10 +610,13 @@ All routes are prefixed with `/api` (via the Vite reverse proxy in development, 
 | `POST` | `/matches/:id/start` | — | `{startingPlayerIndex?: 0\|1}` | Start a pending match |
 | `POST` | `/matches/:id/throw` | — | `{judgeId, darts[], expectedTurn, ...rules}` | Submit a turn; `409` if a turn is already recorded in its place |
 | `POST` | `/matches/:id/undo` | — | `{...rules}` | Undo last throw |
+| `POST` | `/matches/:id/reset` | — | — | Delete all turns; the match is pending again |
 | `PATCH` | `/matches/:id/pause` | Admin | — | Pause match |
 | `PATCH` | `/matches/:id/resume` | Admin | — | Resume match |
 
-**Submit throw body**
+A quick match needs at least two different players. Undo and reset answer `400` when a follow-up knockout match has started.
+
+**Submit throw body** (`darts`: one to three)
 
 ```jsonc
 {
@@ -624,6 +638,13 @@ All routes are prefixed with `/api` (via the Vite reverse proxy in development, 
 | `GET` | `/stats/player/:playerId` | Career stats + tournament history |
 | `GET` | `/stats/tournament/:tournamentId` | Top performers for a tournament |
 
+### Health
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/health` | `{status: 'ok'}` |
+| `GET` | `/network-ip` | `{ip}`: `HOST_IP`, or the detected LAN address |
+
 ### Backup (Admin only)
 
 | Method | Path | Description |
@@ -642,10 +663,10 @@ The WebSocket gateway runs on the same port as the HTTP server (multiplexed by s
 
 | Event | Payload | Joins room |
 |-------|---------|------------|
-| `tournament:subscribe` | `tournamentId: string` | `tournament:{id}` |
-| `match:subscribe` | `matchId: string` | `match:{id}` |
-| `board:subscribe` | `board: number` | `board:{n}` |
-| `judges:subscribe` | — | `judges:lobby` |
+| `subscribe:tournament` | `tournamentId: string` | `tournament:{id}` |
+| `subscribe:match` | `matchId: string` | `match:{id}` |
+| `subscribe:board` | `board: number` | `board:{n}` |
+| `subscribe:judges` | — | `judges:lobby` |
 
 ### Live dart entry (Client → Server)
 
@@ -660,15 +681,15 @@ The WebSocket gateway runs on the same port as the HTTP server (multiplexed by s
 | Event | Room | Payload | Trigger |
 |-------|------|---------|---------|
 | `match:state` | `match:{id}` | `MatchState` | After every confirmed throw/undo |
-| `match:started` | `tournament:{id}` + `judges:lobby` | `{matchId, tournamentId}` | Match starts |
+| `match:started` | `tournament:{id}` + `judges:lobby` | `{matchId, tournamentId}` | Match starts, or an undo reopens it |
 | `match:ended` | `judges:lobby` | `{matchId, winnerId}` | Match completes |
 | `match:reset` | `match:{id}` + `tournament:{id}` + `judges:lobby` | `{matchId}` | Match reset |
 | `dart:in_progress` | `match:{id}` | `DartInProgressData` | Each dart typed (before confirmed) |
 | `judge:claims_updated` | `judges:lobby` | `Record<matchId, judgeId>` | Claim/release |
-| `tournament:standings` | `tournament:{id}` | `LeagueStanding[]` | League match completes |
-| `tournament:phase_changed` | `tournament:{id}` | `{phase, knockoutRounds}` | Advance to knockout |
-| `tournament:knockout_bracket` | `tournament:{id}` | `BracketRound[]` | Bracket updated |
-| `tournament:updated` | `tournament:{id}` | `{tournamentId, status}` | Tournament completed |
+| `league:standings` | `tournament:{id}` | `LeagueStanding[]` | League match completes |
+| `phase:changed` | `tournament:{id}` | `{phase, knockoutRounds}` | Advance to knockout |
+| `knockout:bracket` | `tournament:{id}` | `BracketRound[]` | Bracket updated |
+| `tournament:updated` | `tournament:{id}` | `{tournamentId, status}` | Tournament completed or reopened |
 
 ### Live dart flow
 
@@ -699,14 +720,14 @@ sequenceDiagram
 
 ### MatchesService
 
-The central service. Coordinates event appending, state rebuilding, standings updates, and bracket advancement.
+The central service. Coordinates event appending, state rebuilding, standings updates, and bracket advancement. Writes to the matches of one tournament run one at a time, because they share the bracket and the standings.
 
 ```mermaid
 flowchart LR
     C[Controller] --> MS[MatchesService]
     MS --> ME[MatchEventsService\nappend / deleteLastThrow]
     MS --> MEngine[match-engine.ts\nrebuildMatchState\ncomputeTurn]
-    MS --> TS[TournamentsService\nupdateStandings\nadvanceBracket]
+    MS --> KG[knockout-generator.ts\nadvanceBracket]
     MS --> EE[EventEmitter2\nmatch.state.updated\nmatch.started etc.]
 ```
 
@@ -716,9 +737,9 @@ Key methods:
 |--------|-------------|
 | `submitThrow` | Validate → parse → compute → append events → check completion → advance bracket/standings → emit |
 | `undo` | Delete last throw + system events → resync match doc → reverse bracket if needed → emit |
-| `reset` | Delete all events → reinitialise match doc → update standings |
+| `reset` | Delete all events → reinitialise match doc → update standings or reverse bracket |
 | `advanceKnockoutBracket` | Find next slot, seed winner/loser, create match doc, record placements, auto-complete tournament |
-| `reverseKnockoutAdvancement` | Walk bracket backwards, clear slots, delete match docs, revert completion status |
+| `planKnockoutReversal` / `applyKnockoutReversal` | Refuse if a follow-up match has started; else clear slots, delete those matches, recompute placements, reopen the tournament |
 | `updateStandings` | Aggregate all completed league match events → sort → save standings |
 
 ### LeagueScheduler
@@ -759,6 +780,8 @@ Seeding (4-player example, ranked 1st–4th by standings):
 
 Exports raw MongoDB documents (via `.lean()`) — all fields included as-is. Imports by wiping collections and reinserting raw JSON, converting string `_id` values to `ObjectId`. Schema validation is intentionally bypassed on import to preserve historical data that may predate schema changes.
 
+> **Warning:** import only checks `version` before it wipes the database. A truncated or edited file can leave sections empty, so export first.
+
 Backups are forward-compatible: new fields added to schemas always have defaults (e.g. `matchesPerPlayer` defaults to `3` if absent from old backup data).
 
 ---
@@ -787,6 +810,7 @@ Manages the full socket lifecycle for any screen that displays a live match:
 3. Subscribes to `match:{id}` (and optionally `tournament:{id}`) rooms
 4. Listens to `MATCH_STATE` and `DART_IN_PROGRESS` → updates Zustand stores
 5. HTTP result is discarded if a socket event arrives first (prevents stale overwrites)
+6. Updates of other matches are ignored (rooms joined by earlier screens stay joined)
 
 ---
 
@@ -811,8 +835,7 @@ SilcherDartScorer/
 ├── CHANGELOG.md
 ├── apps/
 │   └── proxy/
-│       ├── index.js              # Host proxy: port 80 → Docker frontend + mDNS (dev + prod)
-│       └── register-mdns.js      # Standalone mDNS registration (legacy; kept for reference)
+│       └── index.js              # Host proxy: port 80 → Docker frontend + mDNS (dev + prod)
 ├── packages/
 │   └── shared/                      # compiled TypeScript library (@dart/shared)
 │       └── src/
@@ -827,6 +850,7 @@ SilcherDartScorer/
 │           │   ├── create-tournament.dto.ts  # Zod schema + inferred type
 │           │   ├── create-player.dto.ts
 │           │   ├── submit-throw.dto.ts
+│           │   ├── match.dto.ts
 │           │   └── admin-login.dto.ts
 │           ├── socket-events.ts      # EVENTS constant, typed ClientToServer/ServerToClient
 │           ├── checkout-table.ts     # CHECKOUTS map + buildCheckoutDisplay()
@@ -837,6 +861,7 @@ SilcherDartScorer/
     │       ├── main.ts
     │       ├── app.module.ts
     │       ├── config/env.config.ts
+    │       ├── common/                # request validation, input errors, lock
     │       ├── core/
     │       │   ├── match-engine/
     │       │   │   ├── dart-parser.ts        # notation → score, throws ParseError
@@ -859,6 +884,7 @@ SilcherDartScorer/
     └── frontend/                   # React + Vite application
         └── src/
             ├── api/client.ts        # Axios with /api base, auto-auth header, 401 redirect
+            ├── api/serverMessage.ts     # the server's reason for refusing a request
             ├── components/ui/       # PageHeader, Dialog, Switch, PlayerFields, ConnectionBanner, …
             ├── components.css       # T-Rext design system classes (copied from the design system)
             ├── hooks/usePlayers.ts  # always-fresh player list

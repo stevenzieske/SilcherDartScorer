@@ -1,6 +1,9 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { MatchesService } from "./matches.service";
 import { AdminGuard } from "../auth/admin.guard";
+import { ZodPipe } from "../../common/zod.pipe";
+import { CreateQuickMatchSchema, MatchRulesSchema, StartMatchSchema, SubmitThrowSchema } from "@dart/shared";
+import type { CreateQuickMatchDto, MatchRulesDto, StartMatchDto, SubmitThrowDto } from "@dart/shared";
 
 @Controller('matches')
 export class MatchesController {
@@ -30,14 +33,7 @@ export class MatchesController {
     }
 
     @Post('quick')
-    createQuickMatch(@Body() body: {
-        players: string[]
-        startingScore: number
-        doubleIn: boolean
-        doubleOut: boolean
-        legsToWin: number
-        setsToWin: number
-    }) {
+    createQuickMatch(@Body(new ZodPipe(CreateQuickMatchSchema)) body: CreateQuickMatchDto) {
         return this.matchesService.createQuickMatch(body)
     }
 
@@ -52,21 +48,12 @@ export class MatchesController {
     }
 
     @Post(':id/start')
-    start(@Param('id') id: string, @Body() body: { startingPlayerIndex?: 0 | 1 }) {
-        return this.matchesService.start(id, body?.startingPlayerIndex ?? 0)
+    start(@Param('id') id: string, @Body(new ZodPipe(StartMatchSchema)) body: StartMatchDto) {
+        return this.matchesService.start(id, body.startingPlayerIndex)
     }
 
     @Post(':id/throw')
-    throw(@Param('id') id: string, @Body() body: {
-        judgeId: string,
-        darts: string[],
-        startingScore: number
-        legsToWin: number
-        doubleIn: boolean
-        doubleOut: boolean
-        setsToWin?: number
-        expectedTurn: number
-    }) {
+    throw(@Param('id') id: string, @Body(new ZodPipe(SubmitThrowSchema)) body: SubmitThrowDto) {
         return this.matchesService.submitThrow(
             id,
             body.judgeId,
@@ -75,26 +62,14 @@ export class MatchesController {
             body.legsToWin,
             body.doubleIn,
             body.doubleOut,
-            body.setsToWin ?? 0,
+            body.setsToWin,
             body.expectedTurn,
         )
     }
 
     @Post(':id/undo')
-    undo(@Param('id') id: string, @Body() body: {
-        startingScore: number
-        legsToWin: number
-        doubleIn: boolean
-        doubleOut: boolean
-        setsToWin?: number
-    }) {
-        return this.matchesService.undo(id, {
-            startingScore: body.startingScore,
-            legsToWin: body.legsToWin,
-            doubleIn: body.doubleIn,
-            doubleOut: body.doubleOut,
-            setsToWin: body.setsToWin ?? 0,
-        })
+    undo(@Param('id') id: string, @Body(new ZodPipe(MatchRulesSchema)) body: MatchRulesDto) {
+        return this.matchesService.undo(id, body)
     }
 
     @Post(':id/reset')

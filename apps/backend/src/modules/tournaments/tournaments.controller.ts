@@ -1,5 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common'
-import { CreateTournamentDto } from '@dart/shared'
+import { AdvanceKnockoutSchema, CreateTournamentSchema } from '@dart/shared'
+import type { CreateTournamentDto } from '@dart/shared'
+import { ZodPipe } from '../../common/zod.pipe'
 import { AdminGuard } from '../auth/admin.guard'
 import { TournamentsService } from './tournaments.service'
 
@@ -19,7 +21,7 @@ export class TournamentsController {
 
     @Post()
     @UseGuards(AdminGuard)
-    create(@Body() body: CreateTournamentDto) {
+    create(@Body(new ZodPipe(CreateTournamentSchema)) body: CreateTournamentDto) {
         return this.tournamentsService.create(body)
     }
 
@@ -31,7 +33,7 @@ export class TournamentsController {
 
     @Post(':id/advance-knockout')
     @UseGuards(AdminGuard)
-    advanceToKnockout(@Param('id') id: string, @Body() body: { knockoutLegsToWin?: number }) {
+    advanceToKnockout(@Param('id') id: string, @Body(new ZodPipe(AdvanceKnockoutSchema)) body: { knockoutLegsToWin?: number }) {
         return this.tournamentsService.advanceToKnockout(id, body.knockoutLegsToWin)
     }
 

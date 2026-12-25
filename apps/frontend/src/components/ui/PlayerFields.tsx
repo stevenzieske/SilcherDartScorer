@@ -14,12 +14,12 @@ export function PlayerFields({ draft, onChange, onSubmit, autoFocus }: {
         <>
             <label className="field">
                 <span className="field-label">Name</span>
-                <input className="input" value={draft.name} autoFocus={autoFocus}
+                <input className="input" value={draft.name} maxLength={50} autoFocus={autoFocus}
                     onChange={e => set('name', e.target.value)} onKeyDown={onEnter} />
             </label>
             <label className="field">
                 <span className="field-label">Nickname (optional)</span>
-                <input className="input" value={draft.nickname}
+                <input className="input" value={draft.nickname} maxLength={30}
                     onChange={e => set('nickname', e.target.value)} onKeyDown={onEnter} />
             </label>
             <div className="field">

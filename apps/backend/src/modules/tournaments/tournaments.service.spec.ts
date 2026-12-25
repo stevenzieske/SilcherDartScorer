@@ -169,6 +169,22 @@ describe('TournamentsService', () => {
 
     // ── delete ────────────────────────────────────────────────────────────────
 
+    it('creates the schedule once when Start is clicked twice', async () => {
+        const tournament = makeMockTournament()
+        mockFindById.mockReturnValue({ exec: jest.fn().mockResolvedValue(tournament) })
+        const results = await Promise.allSettled([service.start('t1'), service.start('t1')])
+        expect(results.map(r => r.status)).toEqual(['fulfilled', 'rejected'])
+    })
+
+    it('does not advance to the knockout while league matches are open', async () => {
+        const standings = ['p1', 'p2', 'p3', 'p4'].map(playerId => ({ playerId }))
+        const tournament = makeMockTournament({ status: TournamentStatus.Active, phase: 'league', standings })
+        mockFindById.mockReturnValue({ exec: jest.fn().mockResolvedValue(tournament) })
+        Object.assign(mockMatchesService, { findAll: jest.fn().mockResolvedValue([{ leagueRound: 1, status: 'active' }]) })
+        await expect(service.advanceToKnockout('t1')).rejects.toThrow(BadRequestException)
+        expect(mockMatchesService.create).not.toHaveBeenCalled()
+    })
+
     describe('delete', () => {
         it('deletes a Draft tournament', async () => {
             const tournament = makeMockTournament()

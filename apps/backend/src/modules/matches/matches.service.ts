@@ -10,6 +10,17 @@ import type { BracketRound, LeagueStanding, MatchRules, MatchState, TurnData } f
 import { computeTurn, rebuildMatchState } from "../../core/match-engine/match-engine";
 import { parseNotation } from "../../core/match-engine/dart-parser";
 import { advanceBracket } from "../../core/scheduler/knockout-generator";
+import { createLock } from "../../common/lock";
+
+function placementsOf(rounds: BracketRound[]): Record<string, number> {
+    const placements: Record<string, number> = {}
+    for (const slot of rounds.flatMap(r => r.slots)) {
+        if (!slot.playsFor || !slot.winnerId || !slot.loserId) continue
+        placements[slot.winnerId] = slot.playsFor
+        placements[slot.loserId] = slot.playsFor + 1
+    }
+    return placements
+}
 
 @Injectable()
 export class MatchesService {
@@ -22,14 +33,12 @@ export class MatchesService {
         private readonly eventEmitter: EventEmitter2,
     ) { }
 
-    // shortcut: in-process lock, move to a database transaction if a second backend instance ever runs
-    private readonly locks = new Map<string, Promise<unknown>>()
+    private readonly lock = createLock()
 
-    /** Runs the writes of one match one after another. */
-    private locked<T>(matchId: string, run: () => Promise<T>): Promise<T> {
-        const next = (this.locks.get(matchId) ?? Promise.resolve()).catch(() => {}).then(run)
-        this.locks.set(matchId, next)
-        return next
+    /** One writer at a time per tournament: its matches share the bracket and the standings. */
+    private async locked<T>(matchId: string, run: () => Promise<T>): Promise<T> {
+        const { tournamentId } = await this.findOne(matchId)
+        return this.lock(tournamentId ?? matchId, run)
     }
 
     async findAll(status?: string, tournamentId?: string, isQuickMatch?: boolean): Promise<MatchDocument[]> {
@@ -108,7 +117,11 @@ export class MatchesService {
         return match
     }
 
-    async start(id: string, startingPlayerIndex: 0 | 1 = 0): Promise<MatchDocument> {
+    start(id: string, startingPlayerIndex: 0 | 1 = 0): Promise<MatchDocument> {
+        return this.locked(id, () => this.applyStart(id, startingPlayerIndex))
+    }
+
+    private async applyStart(id: string, startingPlayerIndex: 0 | 1): Promise<MatchDocument> {
         const match = await this.findOne(id)
         if (match.status !== MatchStatus.Pending) {
             throw new BadRequestException('Match is not pending')
@@ -243,6 +256,9 @@ export class MatchesService {
 
     private async applyUndo(id: string, rules: MatchRules): Promise<{ undoneNotations: string[] }> {
         const match = await this.findOne(id)
+        const wasCompleted = match.status === MatchStatus.Completed
+        // Refuses before anything is deleted
+        const reversal = wasCompleted ? await this.planKnockoutReversal(match) : null
         const deleted = await this.matchEventsService.deleteLastThrow(id)
         if (!deleted) throw new BadRequestException('Nothing to undo')
 
@@ -254,7 +270,6 @@ export class MatchesService {
         const freshState = rebuildMatchState({ ...match.toObject(), _id: id }, freshEventObjs, rules)
 
         // Sync match document — needed when undoing a checkout (leg won) or match-ending throw
-        const wasCompleted = match.status === MatchStatus.Completed
         match.status = freshState.status === 'match_complete' ? MatchStatus.Completed : MatchStatus.Active
         match.winnerId = freshState.winnerId
         if (!freshState.winnerId) match.endedAt = null
@@ -262,14 +277,17 @@ export class MatchesService {
         match.markModified('legsWon')
         match.setsWon = freshState.setsWon as unknown as number[]
         match.markModified('setsWon')
+        match.currentLegNumber = freshState.currentLeg.legNumber
         await match.save()
 
-        if (wasCompleted && match.status !== MatchStatus.Completed && match.leagueRound !== null && match.tournamentId) {
+        const reopened = wasCompleted && match.status !== MatchStatus.Completed
+        // The judges' match list shows it as live again
+        if (reopened) this.eventEmitter.emit('match.started', { matchId: id, tournamentId: match.tournamentId })
+
+        if (reopened && match.leagueRound !== null && match.tournamentId) {
             await this.updateStandings(match.tournamentId)
         }
-        if (wasCompleted && match.status !== MatchStatus.Completed && match.leagueRound === null && match.roundNumber !== null && match.tournamentId) {
-            await this.reverseKnockoutAdvancement(match)
-        }
+        if (reopened && reversal) await this.applyKnockoutReversal(reversal)
 
         // MATCH_STATE broadcast clears inProgress on all clients first
         this.eventEmitter.emit('match.state.updated', { matchId: id, state: freshState })
@@ -297,6 +315,7 @@ export class MatchesService {
         const match = await this.findOne(id)
         const wasLeagueMatch = match.leagueRound !== null
         const tournamentId = match.tournamentId
+        const reversal = match.status === MatchStatus.Completed ? await this.planKnockoutReversal(match) : null
         await this.matchEventsService.deleteAllForMatch(id)
         match.status = MatchStatus.Pending
         match.legsWon = match.players.map(() => 0) as unknown as number[]
@@ -308,6 +327,7 @@ export class MatchesService {
         match.currentLegNumber = 1
         await match.save()
         this.eventEmitter.emit('match.reset', { matchId: id, tournamentId })
+        if (reversal) await this.applyKnockoutReversal(reversal)
         if (wasLeagueMatch && tournamentId) await this.updateStandings(tournamentId)
         return match
     }
@@ -372,6 +392,7 @@ export class MatchesService {
         let updatedBracket = advanceBracket(
             rounds, match.roundNumber, srcRound.bracketSide,
             match.slotIndex, match.winnerId, loserId, knockoutSize,
+            srcRound.slots.find(s => s.slotIndex === match.slotIndex)?.playsFor ?? null,
         )
 
         // Create Match documents for newly-ready slots (both players known, no matchId yet)
@@ -398,15 +419,7 @@ export class MatchesService {
         }
 
         // Record final placements when a placement match completes
-        const placements = { ...(tournament.placements as Record<string, number> || {}) }
-        for (const round of updatedBracket) {
-            for (const slot of round.slots) {
-                if (!slot.playsFor || !slot.winnerId || !slot.loserId) continue
-                placements[slot.winnerId] = slot.playsFor
-                placements[slot.loserId] = slot.playsFor + 1
-            }
-        }
-        tournament.placements = placements as any
+        tournament.placements = placementsOf(updatedBracket) as any
         tournament.markModified('placements')
 
         // Complete the tournament when every non-BYE slot has a result
@@ -432,26 +445,25 @@ export class MatchesService {
         }
     }
 
-    private async reverseKnockoutAdvancement(match: MatchDocument): Promise<void> {
+    /** What taking back a knockout result changes. Throws if a match that followed from it was started. */
+    private async planKnockoutReversal(match: MatchDocument) {
+        if (match.leagueRound !== null || match.roundNumber === null || !match.tournamentId) return null
         const tournament = await this.tournamentModel.findById(match.tournamentId).exec()
-        if (!tournament || match.slotIndex === null || match.roundNumber === null) return
+        if (!tournament || match.slotIndex === null || match.roundNumber === null) return null
 
         const rounds = tournament.knockoutRounds as BracketRound[]
         const srcRound = rounds.find(r =>
             r.roundNumber === match.roundNumber &&
             r.slots.some(s => s.slotIndex === match.slotIndex && s.matchId === match._id.toString())
         )
-        if (!srcRound) return
+        if (!srcRound) return null
 
         const knockoutSize = tournament.rules.knockoutSize as 4 | 8
         const cloned: BracketRound[] = JSON.parse(JSON.stringify(rounds))
 
         // Clear the completed result from the source slot
-        const src = cloned.find(r => r.roundNumber === srcRound.roundNumber && r.bracketSide === srcRound.bracketSide)
-        if (src) {
-            const slot = src.slots.find(s => s.slotIndex === match.slotIndex!)
-            if (slot) { slot.winnerId = null; slot.loserId = null }
-        }
+        const src = cloned.flatMap(r => r.slots).find(s => s.matchId === match._id.toString())
+        if (src) { src.winnerId = null; src.loserId = null }
 
         const pos: 'player1' | 'player2' = match.slotIndex! % 2 === 1 ? 'player1' : 'player2'
         const nextSlot = Math.ceil(match.slotIndex! / 2)
@@ -493,23 +505,36 @@ export class MatchesService {
         }
 
         for (const mid of matchIdsToDelete) {
+            const followUp = await this.matchModel.findById(mid).exec()
+            if (followUp && followUp.status !== MatchStatus.Pending) {
+                throw new BadRequestException('A follow-up match has already started. Reset it first.')
+            }
+        }
+
+        return { tournament, tournamentId: match.tournamentId, rounds: cloned, matchIdsToDelete }
+    }
+
+    private async applyKnockoutReversal(plan: NonNullable<Awaited<ReturnType<MatchesService['planKnockoutReversal']>>>): Promise<void> {
+        const { tournament, tournamentId, rounds, matchIdsToDelete } = plan
+        for (const mid of matchIdsToDelete) {
             await this.matchEventsService.deleteAllForMatch(mid)
             await this.matchModel.findByIdAndDelete(mid).exec()
         }
 
-        if (tournament.status === TournamentStatus.Completed) {
+        const reopened = tournament.status === TournamentStatus.Completed
+        if (reopened) {
             tournament.status = TournamentStatus.Active
             tournament.completedAt = undefined
         }
 
-        tournament.knockoutRounds = cloned as any
+        tournament.placements = placementsOf(rounds) as any
+        tournament.knockoutRounds = rounds as any
+        tournament.markModified('placements')
         tournament.markModified('knockoutRounds')
         await tournament.save()
 
-        this.eventEmitter.emit('tournament.knockout.updated', {
-            tournamentId: match.tournamentId,
-            knockoutRounds: cloned,
-        })
+        this.eventEmitter.emit('tournament.knockout.updated', { tournamentId, knockoutRounds: rounds })
+        if (reopened) this.eventEmitter.emit('tournament.updated', { tournamentId, status: TournamentStatus.Active })
     }
 
     private async updateStandings(tournamentId: string): Promise<void> {

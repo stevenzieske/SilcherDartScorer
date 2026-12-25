@@ -5,6 +5,7 @@ import { useTournamentStore } from '../../stores/tournament.store'
 import { usePlayers } from '../../hooks/usePlayers'
 import type { Match, Tournament } from '@dart/shared'
 import { MatchStatus, TournamentPhase, TournamentStatus } from '@dart/shared'
+import { serverMessage } from '../../api/serverMessage'
 import PageHeader from '../../components/ui/PageHeader'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import ThrowFirstDialog from '../../components/ui/ThrowFirstDialog'
@@ -66,8 +67,8 @@ export default function TournamentManage() {
         try {
             await http.post(`/matches/${match._id}/reset`)
             refreshMatches()
-        } catch {
-            setError('Could not reset the match')
+        } catch (e) {
+            setError(serverMessage(e, 'Could not reset the match'))
         } finally {
             setBusy(null)
         }

@@ -147,7 +147,7 @@ export default function AdminDashboard() {
             {confirmDelete && (
                 <ConfirmDialog title="Delete tournament?" confirmLabel={deleting ? 'Deleting…' : 'Delete'} busy={deleting}
                     onConfirm={handleDeleteTournament} onCancel={() => setConfirmDelete(null)}>
-                    <p><strong>{confirmDelete.name}</strong> and all its matches and stats will be permanently deleted.</p>
+                    <p><strong>{confirmDelete.name}</strong> and its unfinished matches will be permanently deleted. Finished matches stay in the player stats.</p>
                 </ConfirmDialog>
             )}
 

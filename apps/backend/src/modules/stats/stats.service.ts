@@ -186,7 +186,8 @@ export class StatsService {
             const qStats = this.accumulateMatchStats(playerId, [match], eventsByMatch)
             tournamentHistory.push({
                 tournamentId: match._id.toString(),
-                tournamentName: 'Quick Match',
+                // Matches of a deleted tournament stay for the lifetime stats
+                tournamentName: match.isQuickMatch ? 'Quick Match' : 'Deleted tournament',
                 status: 'completed',
                 placement: null,
                 matchesPlayed: qStats.matchesPlayed,
@@ -195,7 +196,7 @@ export class StatsService {
                 average: avg3(qStats),
                 highestCheckout: qStats.highestCheckout,
                 date: match.endedAt ?? match.startedAt ?? '',
-                isQuickMatch: true,
+                isQuickMatch: !!match.isQuickMatch,
             })
         }
 

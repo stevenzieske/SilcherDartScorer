@@ -47,12 +47,14 @@ export default function SpectatorMatch() {
         socket.emit(EVENTS.SUBSCRIBE_MATCH, matchId!)
         if (id) socket.emit(EVENTS.SUBSCRIBE_TOURNAMENT, id)
 
+        // Rooms joined by earlier screens stay joined, so other matches report here too
         const handleMatchState = (state: MatchState) => {
+            if (state.matchId !== matchId) return
             socketStateReceived.current = true
             setMatchState(state)
             setInProgress(null)
         }
-        const handleInProgress = (data: DartInProgressData) => setInProgress(data)
+        const handleInProgress = (data: DartInProgressData) => { if (data.matchId === matchId) setInProgress(data) }
 
         socket.on(EVENTS.MATCH_STATE, handleMatchState)
         socket.on(EVENTS.DART_IN_PROGRESS, handleInProgress)
@@ -75,6 +77,7 @@ export default function SpectatorMatch() {
     const leg = matchState?.currentLeg
     const currentPlayerIndex = leg?.currentPlayerIndex ?? 0
     const turns = leg?.turns ?? []
+    const setsToWin = matchState?.rules.setsToWin ?? 0
     const previousLegs = matchState?.previousLegs ?? []
 
     const getDisplayScore = (i: number): number | string => {
@@ -95,7 +98,8 @@ export default function SpectatorMatch() {
                 {match.players.map((playerId, i) => (
                     <ScorePanel key={playerId} playerId={playerId} turns={turns} name={getName(playerId)}
                         score={getDisplayScore(i)} active={i === currentPlayerIndex}
-                        legs={`${matchState?.legsWon[i] ?? 0}/${matchState?.rules.legsToWin ?? match.ruleLegsToWin ?? '?'}`} />
+                        legs={`${(setsToWin > 0 ? matchState?.legsWonInSet : matchState?.legsWon)?.[i] ?? 0}/${matchState?.rules.legsToWin ?? match.ruleLegsToWin ?? '?'}`}
+                        sets={setsToWin > 0 ? matchState?.setsWon[i] ?? 0 : undefined} />
                 ))}
             </div>
 

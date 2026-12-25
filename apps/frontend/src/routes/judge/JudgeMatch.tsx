@@ -9,6 +9,7 @@ import type { Match, MatchState } from '@dart/shared'
 import PageHeader from '../../components/ui/PageHeader'
 import { CheckoutBar, DartSlots, ScorePanel } from '../../components/ui/MatchBoard'
 import Loading from '../../components/ui/Loading'
+import { serverMessage } from '../../api/serverMessage'
 import { useOnReconnect } from '../../socket/useOnReconnect'
 import { usePlayers } from '../../hooks/usePlayers'
 
@@ -25,7 +26,10 @@ const turnKey = (s: MatchState | null) =>
 export default function JudgeMatch() {
     const { id } = useParams<{ id: string }>()
     const navigate = useNavigate()
-    const { matchState, inProgress } = useMatchStore()
+    const store = useMatchStore()
+    // The store outlives the screen: ignore what belongs to the previous match
+    const matchState = store.matchState?.matchId === id ? store.matchState : null
+    const inProgress = store.inProgress?.matchId === id ? store.inProgress : null
     const [match, setMatch] = useState<Match | null>(null)
     const [modifier, setModifier] = useState<Modifier | null>(null)
     const [pendingDarts, setPendingDarts] = useState<string[]>([])
@@ -169,8 +173,8 @@ export default function JudgeMatch() {
         try {
             const res = await http.post<{ undoneNotations: string[] }>(`/matches/${id}/undo`, rules)
             setPendingDarts(res.data.undoneNotations)
-        } catch {
-            setError('Nothing to undo')
+        } catch (e) {
+            setError(serverMessage(e, 'Nothing to undo'))
         }
     }
 
@@ -246,7 +250,7 @@ export default function JudgeMatch() {
                         return (
                             <ScorePanel key={p} ref={el => { playerPanelRefs.current[i] = el }} playerId={p} turns={turns}
                                 name={getName(p)} score={displayScore} active={active}
-                                legs={`${matchState?.legsWon[i] ?? 0}/${matchState?.rules.legsToWin ?? match.ruleLegsToWin ?? '?'}`}
+                                legs={`${(setsToWin > 0 ? matchState?.legsWonInSet : matchState?.legsWon)?.[i] ?? 0}/${matchState?.rules.legsToWin ?? match.ruleLegsToWin ?? '?'}`}
                                 sets={setsToWin > 0 ? matchState?.setsWon[i] ?? 0 : undefined} />
                         )
                     })}

@@ -1,4 +1,4 @@
-import { generateKnockoutBracket } from './knockout-generator'
+import { generateKnockoutBracket, advanceBracket } from './knockout-generator'
 import type { BracketRound, BracketSlot } from '@dart/shared'
 
 // --- Helpers ---
@@ -218,5 +218,15 @@ describe('generateKnockoutBracket', () => {
                 .sort((a, b) => a - b)
             expect(playsFor).toEqual([1, 3, 5, 7])
         })
+    })
+})
+
+describe('advanceBracket with several matches in one round', () => {
+    it.each([5, 7])('records the result of the match for place %i on that match', (place) => {
+        const rounds = generateKnockoutBracket(['1', '2', '3', '4', '5', '6', '7', '8'], 8)
+        const after = advanceBracket(rounds, 3, 'consolation', 1, 'w', 'l', 8, place)
+        const slot = (playsFor: number) => after.flatMap(r => r.slots).find(s => s.playsFor === playsFor)!
+        expect(slot(place).winnerId).toBe('w')
+        expect(slot(3).winnerId).toBeNull()
     })
 })

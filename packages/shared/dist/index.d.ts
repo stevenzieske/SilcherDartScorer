@@ -8,6 +8,7 @@ export * from './dto/admin-login.dto';
 export * from './dto/create-player.dto';
 export * from './dto/create-tournament.dto';
 export * from './dto/submit-throw.dto';
+export * from './dto/match.dto';
 export * from './socket-events';
 export * from './errors';
 export * from './checkout-table';
