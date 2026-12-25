@@ -436,7 +436,7 @@ export default function TournamentView() {
                                             <td className="text-center text-muted">{s.played}</td>
                                             <td className="text-center text-success">{s.won}</td>
                                             <td className="text-center text-danger">{s.lost}</td>
-                                            <td className={`text-center text-xs ${ld > 0 ? 'text-success' : ld < 0 ? 'text-danger' : 'text-muted'}`}>
+                                            <td className={`text-center ${ld > 0 ? 'text-success' : ld < 0 ? 'text-danger' : 'text-muted'}`}>
                                                     {ld > 0 ? `+${ld}` : ld}
                                             </td>
                                             <td className="text-center font-bold">{s.points}</td>

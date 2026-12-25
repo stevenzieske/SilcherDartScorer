@@ -177,6 +177,24 @@ test('the admin page asks for a restart instead of showing a broken firewall com
     await expect(page.getByTestId('network-access')).not.toContainText('undefined')
 })
 
+test('the numbers of a standings row sit on one line', async ({ page }) => {
+    await mockSocket(page)
+    await mockTournament(page, { standings: [{ playerId: 'p1', played: 1, won: 1, lost: 0, legDifference: 2, points: 2 }] })
+    await page.goto('/spectator/tournaments/t1')
+
+    const row = page.locator('table tbody tr').first().locator('td')
+    await expect(row).toHaveCount(7)
+
+    const centres = await row.evaluateAll(cells => cells.map(cell => {
+        const range = document.createRange()
+        range.selectNodeContents(cell)
+        const box = range.getBoundingClientRect()
+        return box.y + box.height / 2
+    }))
+
+    expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(1)
+})
+
 // ── Corrections right after a match ends ─────────────────────────────────────
 
 const finished = { ...state, status: 'match_complete', winnerId: 'p1', legsWon: [2, 1] }
