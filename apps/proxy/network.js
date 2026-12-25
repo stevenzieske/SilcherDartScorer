@@ -29,4 +29,20 @@ function isLanPeer(remoteAddress, interfaces) {
     return subnet.check(address)
 }
 
-module.exports = { findLan, isLanPeer }
+/**
+ * The reply to an mDNS query, or null if it is not about us. The NSEC record says that only an
+ * IPv4 address exists, so a client does not wait for the others (RFC 6762, section 6.1).
+ */
+function mdnsAnswer(questions, fqdn, ip) {
+    const ours = questions.filter(q => q.name.toLowerCase() === fqdn.toLowerCase()
+        && ['A', 'AAAA', 'UNKNOWN_65', 'ANY'].includes(q.type))
+    if (!ours.length) return null
+
+    const address = { name: fqdn, type: 'A', ttl: 120, flush: true, data: ip }
+    const onlyIPv4 = { name: fqdn, type: 'NSEC', ttl: 120, flush: true, data: { nextDomain: fqdn, rrtypes: ['A'] } }
+    return ours.some(q => q.type === 'A' || q.type === 'ANY')
+        ? { answers: [address], additionals: [onlyIPv4] }
+        : { answers: [onlyIPv4], additionals: [address] }
+}
+
+module.exports = { findLan, isLanPeer, mdnsAnswer }

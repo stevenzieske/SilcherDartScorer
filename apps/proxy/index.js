@@ -5,7 +5,7 @@ const http = require('http')
 const { createProxyServer } = require('http-proxy')
 const mdns = require('multicast-dns')
 const os = require('os')
-const { findLan, isLanPeer } = require('./network')
+const { findLan, isLanPeer, mdnsAnswer } = require('./network')
 
 const PORT     = parseInt(process.env.PORT     ?? '80',                    10)
 const UPSTREAM = process.env.UPSTREAM          ?? 'http://127.0.0.1:5173'
@@ -87,15 +87,17 @@ server.listen(PORT, '0.0.0.0', () => {
 
 // ── mDNS (pure JS, same on macOS, Linux and Windows) ─────────────────────────
 
-// Answers A queries for <hostname>.local with the LAN address only (a library that
-// advertises every interface would also hand out Docker bridge addresses).
+// Answers for <hostname>.local with the LAN address only (a library that advertises every
+// interface would also hand out Docker bridge addresses).
 function registerMdns({ ip, hostname }) {
     const fqdn = `${hostname}.local`
     const responder = mdns()
-    responder.on('query', q => {
-        if (q.questions.some(x => (x.type === 'A' || x.type === 'ANY') && x.name.toLowerCase() === fqdn)) {
-            responder.respond({ answers: [{ name: fqdn, type: 'A', ttl: 120, data: ip }] })
-        }
+    responder.on('query', (q, from) => {
+        const reply = mdnsAnswer(q.questions, fqdn, ip)
+        if (!reply) return
+        responder.respond(reply)
+        // Also straight to the sender: some Wi-Fi access points drop multicast
+        responder.respond(reply, from)
     })
 
     const stop = () => {
