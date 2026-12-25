@@ -54,7 +54,7 @@ graph TD
     end
 
     subgraph Docker
-        FE[Frontend\nVite + React\nPort 5173]
+        FE[Frontend\nnginx + built React app\nPort 8880]
         BE[Backend\nNestJS\nPort 3000]
         DB[(MongoDB\nPort 27017)]
     end
@@ -62,7 +62,7 @@ graph TD
     A -- HTTP + WebSocket\ndarts.local / localhost --> P
     B -- HTTP + WebSocket --> P
     C -- HTTP --> P
-    P -- localhost:5173 --> FE
+    P -- localhost:8880 --> FE
     FE -- /api proxy --> BE
     FE -- /socket.io proxy --> BE
     BE -- Mongoose --> DB
@@ -159,7 +159,7 @@ The host proxy reads these from the shell (`PORT=8080 pnpm start`):
 |----------|---------|-------------|
 | `PORT` | `80` | Port the proxy listens on |
 | `MDNS_HOST` | `darts` | mDNS hostname (advertised as `<name>.local`). The QR code uses the IP address instead |
-| `UPSTREAM` | `http://127.0.0.1:5173` | Where the proxy forwards to |
+| `UPSTREAM` | `http://127.0.0.1:8880` (`pnpm start`), `:5173` (`pnpm dev`) | Where the proxy forwards to |
 
 > **Security note**: PINs travel over plain HTTP, so they keep out guests, not someone who records the network traffic. After 10 wrong PINs a device is refused for five minutes; devices behind one extra router count as one. Quick matches and creating players need no PIN. MongoDB (no password) and the backend listen on this machine only; other devices go through the proxy.
 
