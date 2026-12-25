@@ -1,7 +1,9 @@
 import { networkUrl, useNetworkStatus } from '../../hooks/useNetworkStatus'
 
-const Command = ({ children }: { children: string }) =>
-    <code className="block mt-1 select-all break-words">{children}</code>
+// A proxy that was started before an update does not send the subnet yet
+const Command = ({ children }: { children: string }) => children.includes('from undefined')
+    ? <p className="mt-1">Restart the app to see the command.</p>
+    : <code className="block mt-1 select-all break-words">{children}</code>
 
 /** Admin view of whether other devices can open the app, and what to do if not. */
 export default function NetworkAccess() {

@@ -168,6 +168,15 @@ for (const seenRemote of [false, true]) {
     })
 }
 
+test('the admin page asks for a restart instead of showing a broken firewall command', async ({ page }) => {
+    await page.route(api('/tournaments'), r => r.fulfill({ json: [] }))
+    await mockStatus(page, { lanIp: '10.0.0.5', port: 8080, seenRemote: false }) // a proxy started before the update
+    await page.goto('/admin')
+
+    await expect(page.getByTestId('network-access')).toContainText('Restart the app')
+    await expect(page.getByTestId('network-access')).not.toContainText('undefined')
+})
+
 // ── Corrections right after a match ends ─────────────────────────────────────
 
 const finished = { ...state, status: 'match_complete', winnerId: 'p1', legsWon: [2, 1] }
