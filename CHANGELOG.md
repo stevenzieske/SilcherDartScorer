@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Spectator screen**: a knockout tree with results, a winner celebration, darts and average on live cards, and a clear marker for whose turn it is. The throws of a match are shown in one column per player.
+- **Network access** in the admin area: whether other devices can open the app, and what to try if not. The QR code is shown only once another device in the network has reached the app, and links to the IP address and port.
+
+### Tournament operation
+- A match cannot be started, or reopened by an undo, while one of its players is in another one.
+- Players in an unfinished tournament cannot be deleted, and league results are locked once the knockout is seeded.
+- The spectator screens follow an undo or reset that happens right after a match ends.
+- `pnpm test:tournament` plays whole tournaments against a throwaway database.
+
 ### Security
 - MongoDB and the backend are reachable from the host only. Before, anyone on the network could read and delete all data without the admin PIN.
 

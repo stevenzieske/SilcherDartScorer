@@ -97,6 +97,7 @@ describe('MatchesService', () => {
         Object.assign(MockMatchModel, {
             findById: mockFindById,
             find: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }),
+            exists: jest.fn().mockResolvedValue(null),
         })
 
         const MockTournamentModel = jest.fn()

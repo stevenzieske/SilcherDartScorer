@@ -5,6 +5,7 @@ const http = require('http')
 const { createProxyServer } = require('http-proxy')
 const mdns = require('multicast-dns')
 const os = require('os')
+const { findLan, isLanPeer } = require('./network')
 
 const PORT     = parseInt(process.env.PORT     ?? '80',                    10)
 const UPSTREAM = process.env.UPSTREAM          ?? 'http://127.0.0.1:5173'
@@ -12,15 +13,10 @@ const HOSTNAME = process.env.MDNS_HOST         ?? 'darts'  // advertised as <HOS
 
 // ── LAN IP ────────────────────────────────────────────────────────────────────
 
-function getLanIp() {
-    for (const [name, ifaces] of Object.entries(os.networkInterfaces())) {
-        if (/^(docker|br-|veth|virbr|vboxnet|vmnet|utun|tailscale)/.test(name)) continue
-        for (const iface of (ifaces ?? [])) {
-            if (iface.family === 'IPv4' && !iface.internal) return iface.address
-        }
-    }
-    return null
-}
+const getLanIp = () => findLan(os.networkInterfaces())?.address ?? null
+
+// The LAN address another device last reached us on: a new network has to be proven again
+let seenOnIp = null
 
 // ── Proxy server ──────────────────────────────────────────────────────────────
 
@@ -37,7 +33,18 @@ proxy.on('error', (_err, _req, res) => {
     }
 })
 
-const server = http.createServer((req, res) => proxy.web(req, res))
+const server = http.createServer((req, res) => {
+    if (req.url !== '/proxy-status') return proxy.web(req, res)
+
+    // Answered here: only the host knows its network and who reaches it
+    const lanIp = getLanIp()
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+    res.end(JSON.stringify({ lanIp, port: PORT, seenRemote: lanIp !== null && seenOnIp === lanIp }))
+})
+
+server.on('connection', socket => {
+    if (isLanPeer(socket.remoteAddress, os.networkInterfaces())) seenOnIp = getLanIp()
+})
 
 // Forward WebSocket upgrades (Socket.IO / Vite HMR)
 server.on('upgrade', (req, socket, head) => {

@@ -54,8 +54,8 @@ export default function TournamentManage() {
         try {
             await http.post(`/matches/${match._id}/start`, { startingPlayerIndex })
             refreshMatches()
-        } catch {
-            setError('Could not start the match')
+        } catch (e) {
+            setError(serverMessage(e, 'Could not start the match'))
         } finally {
             setBusy(null)
         }

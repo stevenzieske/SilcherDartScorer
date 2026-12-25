@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
     testDir: './tests',
+    testIgnore: 'live/**', // needs a real backend: pnpm test:tournament
     fullyParallel: true,
     retries: 0,
     reporter: 'list',

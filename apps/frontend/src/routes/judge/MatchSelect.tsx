@@ -58,10 +58,12 @@ export default function MatchSelect() {
     async function startMatch(match: Match, startingPlayerIndex: 0 | 1) {
         setBusy(match._id)
         setConfirmStart(null)
+        setError('')
         try {
             await http.post(`/matches/${match._id}/start`, { startingPlayerIndex })
             navigate(`/judge/matches/${match._id}`)
-        } catch {
+        } catch (e) {
+            setError(serverMessage(e, 'Could not start the match'))
             setBusy(null)
             fetchMatches()
         }

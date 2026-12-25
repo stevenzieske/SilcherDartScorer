@@ -1,3 +1,4 @@
+import { createLock } from '../../common/lock'
 import { Test } from '@nestjs/testing'
 import { getModelToken } from '@nestjs/mongoose'
 import { BadRequestException, NotFoundException } from '@nestjs/common'
@@ -44,7 +45,7 @@ describe('TournamentsService', () => {
     let mockFindById: jest.Mock
     let mockFindByIdAndDelete: jest.Mock
     let mockFind: jest.Mock
-    let mockMatchesService: { create: jest.Mock; deleteAllForTournament: jest.Mock }
+    let mockMatchesService: { create: jest.Mock; deleteAllForTournament: jest.Mock; withTournamentLock: (id: string, run: () => unknown) => unknown }
 
     beforeEach(async () => {
         matchCounter = 0
@@ -52,6 +53,7 @@ describe('TournamentsService', () => {
         mockFindByIdAndDelete = jest.fn()
         mockFind = jest.fn()
         mockMatchesService = {
+            withTournamentLock: ((lock) => (id: string, run: () => unknown) => lock(id, async () => run()))(createLock()),
             create: jest.fn().mockImplementation(() => {
                 matchCounter++
                 return Promise.resolve({ _id: { toString: () => `match${matchCounter}` } })

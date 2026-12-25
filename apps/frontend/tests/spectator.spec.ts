@@ -1,0 +1,215 @@
+import { test, expect, Page, WebSocketRoute } from '@playwright/test'
+
+const players = [
+    { _id: 'p1', name: 'Alice', avatarColor: '#6366f1' },
+    { _id: 'p2', name: 'Bob', avatarColor: '#10b981' },
+]
+const rules = { startingScore: 501, legsToWin: 2, setsToWin: 0, doubleIn: false, doubleOut: true }
+const match = { _id: 'm1', status: 'active', players: ['p1', 'p2'], leagueRound: 1, legsWon: [0, 0] }
+const turn = (playerId: string, notation: string, score: number, remainingAfter: number) => ({
+    playerId, darts: [{ notation, score }], turnScore: score, remainingAfter, isBust: false, isCheckout: false,
+})
+const state = {
+    matchId: 'm1', status: 'active', rules, legsWon: [0, 0], setsWon: [0, 0], previousLegs: [],
+    currentLeg: { legNumber: 1, currentPlayerIndex: 1, remaining: [441, 501], turns: [turn('p1', 'T20', 60, 441)] },
+}
+const tournament = {
+    _id: 't1', name: 'Cup', status: 'active', players: ['p1', 'p2'], standings: [], knockoutRounds: [],
+    rules: { knockoutSize: 4 },
+}
+
+const api = (path: string) => (url: URL) => url.pathname === `/api${path}`
+
+async function mockSocket(page: Page) {
+    let socket: WebSocketRoute
+    const emitted: string[] = []
+    await page.routeWebSocket(/socket\.io/, ws => {
+        socket = ws
+        ws.onMessage(msg => {
+            const text = String(msg)
+            if (text.startsWith('40')) ws.send('40{"sid":"s"}')
+            else if (text.startsWith('42')) emitted.push(JSON.parse(text.slice(2))[0])
+        })
+        ws.send('0{"sid":"e","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}')
+    })
+    return { emitted, push: (event: string, data: unknown) => socket.send('42' + JSON.stringify([event, data])) }
+}
+
+async function mockTournament(page: Page, over: object = {}, matches: unknown[] = [match]) {
+    await page.route(api('/players'), r => r.fulfill({ json: players }))
+    await page.route(api('/tournaments/t1'), r => r.fulfill({ json: { ...tournament, ...over } }))
+    await page.route(url => url.pathname === '/api/matches', r => r.fulfill({ json: matches }))
+    await page.route(api('/matches/m1'), r => r.fulfill({ json: match }))
+    await page.route(api('/matches/m1/state'), r => r.fulfill({ json: state }))
+}
+
+test('a live card shows darts, average and whose turn it is', async ({ page }) => {
+    await mockSocket(page)
+    await mockTournament(page)
+    await page.goto('/spectator/tournaments/t1')
+
+    const alice = page.getByTestId('player-p1')
+    const bob = page.getByTestId('player-p2')
+    await expect(alice).toContainText('1 darts')
+    await expect(alice).toContainText('avg 180.0')
+    await expect(bob).toContainText('Throwing')
+    await expect(bob).toHaveAttribute('aria-current', 'true')
+    await expect(alice).not.toContainText('Throwing')
+})
+
+test('a finished match is celebrated', async ({ page }) => {
+    const socket = await mockSocket(page)
+    await mockTournament(page)
+    await page.goto('/spectator/tournaments/t1')
+    await expect(page.getByTestId('player-p1')).toBeVisible()
+    await expect.poll(() => socket.emitted).toContain('subscribe:match')
+
+    socket.push('match:state', { ...state, status: 'match_complete', winnerId: 'p1', legsWon: [2, 1] })
+
+    await expect(page.getByTestId('celebration')).toContainText('Alice')
+})
+
+test('the throws of a match are in one column per player', async ({ page }) => {
+    await mockSocket(page)
+    await mockTournament(page)
+    await page.route(api('/matches/m1/state'), r => r.fulfill({ json: {
+        ...state,
+        currentLeg: { ...state.currentLeg, turns: [turn('p1', 'T20', 60, 441), turn('p2', 'T19', 57, 444)] },
+    } }))
+    await page.goto('/spectator/tournaments/t1/matches/m1')
+
+    const first = page.getByTestId('throws-p1')
+    const second = page.getByTestId('throws-p2')
+    await expect(first).toContainText('T20')
+    await expect(first).not.toContainText('T19')
+    await expect(second).toContainText('T19')
+    expect((await first.boundingBox())!.x).toBeLessThan((await second.boundingBox())!.x)
+})
+
+test('before the knockout the tree shows the places that will play', async ({ page }) => {
+    await mockSocket(page)
+    await mockTournament(page)
+    await page.goto('/spectator/tournaments/t1')
+
+    const tree = page.getByTestId('bracket')
+    await expect(tree).toContainText('1st')
+    await expect(tree).toContainText('4th')
+})
+
+test('the tree shows the result of a played knockout match', async ({ page }) => {
+    await mockSocket(page)
+    const slot = (matchId: string | null, player1: string, player2: string, winnerId: string | null) =>
+        ({ slotIndex: 1, matchId, player1, player2, winnerId, isBye: false })
+    await mockTournament(page, { knockoutRounds: [
+        { roundNumber: 1, roundName: 'Semi-Finals', bracketSide: 'winners', slots: [slot('k1', 'p1', 'p2', 'p1')] },
+        { roundNumber: 2, roundName: 'Final', bracketSide: 'winners', slots: [slot(null, 'p1', 'TBD', null)] },
+    ] }, [{ _id: 'k1', status: 'completed', players: ['p1', 'p2'], legsWon: [3, 1], winnerId: 'p1', leagueRound: null }])
+    await page.goto('/spectator/tournaments/t1')
+
+    const played = page.getByTestId('bracket-k1')
+    await expect(played).toContainText('Alice3')
+    await expect(played).toContainText('Bob1')
+    await expect(page.getByTestId('bracket')).toContainText('TBD')
+})
+
+// ── Network access ────────────────────────────────────────────────────────────
+
+const mockStatus = (page: Page, status: object | null) => page.route('**/proxy-status', r =>
+    status ? r.fulfill({ json: status }) : r.fulfill({ contentType: 'text/html', body: '<html></html>' }))
+const seen = { lanIp: '10.0.0.5', port: 8080, seenRemote: true }
+
+test.describe('join code', () => {
+    test.use({ viewport: { width: 1280, height: 800 } })
+
+    for (const [name, status, shown] of [
+        ['once another device has connected', seen, true],
+        ['while no other device has connected', { ...seen, seenRemote: false }, false],
+        ['without the proxy', null, false],
+    ] as const) {
+        test(`is ${shown ? 'shown' : 'hidden'} ${name}`, async ({ page }) => {
+            await mockSocket(page)
+            await mockTournament(page)
+            await mockStatus(page, status)
+            const answered = page.waitForResponse('**/proxy-status')
+            await page.goto('/spectator/tournaments/t1')
+            await answered
+
+            await expect(page.getByText('http://10.0.0.5:8080')).toHaveCount(shown ? 1 : 0)
+        })
+    }
+})
+
+for (const [status, message] of [
+    [{ ...seen, seenRemote: false }, 'No other device has reached the app yet'],
+    [{ ...seen, lanIp: null, seenRemote: false }, 'not connected to a network'],
+    [null, 'not started through the proxy'],
+    [seen, 'Available in your network'],
+] as const) {
+    test(`the admin page says: ${message}`, async ({ page }) => {
+        await page.route(api('/tournaments'), r => r.fulfill({ json: [] }))
+        await mockStatus(page, status)
+        await page.goto('/admin')
+
+        await expect(page.getByTestId('network-access')).toContainText(message)
+    })
+}
+
+// ── Corrections right after a match ends ─────────────────────────────────────
+
+const finished = { ...state, status: 'match_complete', winnerId: 'p1', legsWon: [2, 1] }
+
+async function finishMatch(page: Page) {
+    const socket = await mockSocket(page)
+    await mockTournament(page)
+    await page.goto('/spectator/tournaments/t1')
+    await expect(page.getByTestId('player-p1')).toBeVisible()
+    await expect.poll(() => socket.emitted).toContain('subscribe:match')
+    socket.push('match:state', finished)
+    await expect(page.getByTestId('celebration')).toBeVisible()
+    return socket
+}
+
+for (const [correction, event, data] of [
+    ['an undo', 'match:state', state],
+    ['a reset', 'match:reset', { matchId: 'm1' }],
+] as const) {
+    test(`${correction} during the celebration is not overwritten when it ends`, async ({ page }) => {
+        const socket = await finishMatch(page)
+
+        socket.push(event, data)
+        await expect(page.getByTestId('celebration')).toHaveCount(0)
+        await page.waitForTimeout(5500)
+
+        await expect(page.getByRole('heading', { name: 'Completed' })).toHaveCount(0)
+        await expect(page.getByRole('heading', { name: correction === 'an undo' ? 'Live' : 'Upcoming' })).toBeVisible()
+    })
+}
+
+test('the match screen clears the scores when the match is reset', async ({ page }) => {
+    const socket = await mockSocket(page)
+    await mockTournament(page)
+    await page.goto('/spectator/tournaments/t1/matches/m1')
+    await expect(page.getByTestId('throws-p1')).toContainText('T20')
+    await expect.poll(() => socket.emitted).toContain('subscribe:match')
+
+    await page.route(api('/matches/m1/state'), r => r.fulfill({ json: {
+        ...state, currentLeg: { ...state.currentLeg, remaining: [501, 501], turns: [] },
+    } }))
+    socket.push('match:reset', { matchId: 'm1' })
+
+    await expect(page.getByText('No throws yet')).toBeVisible()
+})
+
+test('the tree counts the legs of a live knockout match', async ({ page }) => {
+    const socket = await mockSocket(page)
+    const live = { _id: 'm1', status: 'active', players: ['p1', 'p2'], legsWon: [0, 0], leagueRound: null }
+    await mockTournament(page, { knockoutRounds: [{ roundNumber: 1, roundName: 'Final', bracketSide: 'winners',
+        slots: [{ slotIndex: 1, matchId: 'm1', player1: 'p1', player2: 'p2', winnerId: null, isBye: false }] }] }, [live])
+    await page.goto('/spectator/tournaments/t1')
+    await expect(page.getByTestId('bracket-m1')).toContainText('Alice0')
+    await expect.poll(() => socket.emitted).toContain('subscribe:match')
+
+    socket.push('match:state', { ...state, legsWon: [1, 0] })
+
+    await expect(page.getByTestId('bracket-m1')).toContainText('Alice1')
+})

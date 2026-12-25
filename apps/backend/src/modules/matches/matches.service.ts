@@ -5,7 +5,7 @@ import { MatchDocument, MatchModel } from "./match.schema";
 import { TournamentDocument, TournamentModel } from "../tournaments/tournament.schema";
 import { Model } from "mongoose";
 import { MatchEventsService } from "../match-events/match-events.service";
-import { countTurns, MatchEventType, MatchStatus, TournamentStatus } from "@dart/shared";
+import { countTurns, MatchEventType, MatchStatus, TournamentPhase, TournamentStatus } from "@dart/shared";
 import type { BracketRound, LeagueStanding, MatchRules, MatchState, TurnData } from "@dart/shared";
 import { computeTurn, rebuildMatchState } from "../../core/match-engine/match-engine";
 import { parseNotation } from "../../core/match-engine/dart-parser";
@@ -34,6 +34,11 @@ export class MatchesService {
     ) { }
 
     private readonly lock = createLock()
+
+    /** Shared with the tournament service: seeding the knockout must not race a league correction. */
+    withTournamentLock<T>(tournamentId: string, run: () => Promise<T>): Promise<T> {
+        return this.lock(tournamentId, run)
+    }
 
     /** One writer at a time per tournament: its matches share the bracket and the standings. */
     private async locked<T>(matchId: string, run: () => Promise<T>): Promise<T> {
@@ -126,6 +131,7 @@ export class MatchesService {
         if (match.status !== MatchStatus.Pending) {
             throw new BadRequestException('Match is not pending')
         }
+        await this.refuseDoubleBooking(match)
 
         match.status = MatchStatus.Active
         match.startedAt = new Date().toISOString()
@@ -136,6 +142,28 @@ export class MatchesService {
         this.eventEmitter.emit('match.started', { matchId: id, tournamentId: match.tournamentId })
 
         return match
+    }
+
+    /** A player can only stand at one board. Quick matches are left out: an abandoned one must not block the tournament. */
+    private async refuseDoubleBooking(match: MatchDocument): Promise<void> {
+        if (!match.tournamentId) return
+        const busy = await this.matchModel.exists({
+            tournamentId: match.tournamentId,
+            status: { $in: [MatchStatus.Active, MatchStatus.Paused] },
+            players: { $in: match.players },
+        })
+        if (busy) {
+            throw new BadRequestException('One of these players is still playing another match. Finish or reset it first.')
+        }
+    }
+
+    /** The knockout is seeded from the league, so its results are fixed from then on. */
+    private async refuseSeededLeague(match: MatchDocument): Promise<void> {
+        if (match.leagueRound === null || !match.tournamentId) return
+        const tournament = await this.tournamentModel.findById(match.tournamentId).exec()
+        if (tournament?.phase === TournamentPhase.Knockout) {
+            throw new BadRequestException('The knockout has started, so league results can no longer be changed.')
+        }
     }
 
     submitThrow(
@@ -258,6 +286,9 @@ export class MatchesService {
         const match = await this.findOne(id)
         const wasCompleted = match.status === MatchStatus.Completed
         // Refuses before anything is deleted
+        await this.refuseSeededLeague(match)
+        // Undoing the winning dart puts both players back on a board
+        if (wasCompleted) await this.refuseDoubleBooking(match)
         const reversal = wasCompleted ? await this.planKnockoutReversal(match) : null
         const deleted = await this.matchEventsService.deleteLastThrow(id)
         if (!deleted) throw new BadRequestException('Nothing to undo')
@@ -315,6 +346,7 @@ export class MatchesService {
         const match = await this.findOne(id)
         const wasLeagueMatch = match.leagueRound !== null
         const tournamentId = match.tournamentId
+        await this.refuseSeededLeague(match)
         const reversal = match.status === MatchStatus.Completed ? await this.planKnockoutReversal(match) : null
         await this.matchEventsService.deleteAllForMatch(id)
         match.status = MatchStatus.Pending

@@ -5,7 +5,8 @@
   "description": "mDNS advertisement + proxy for darts.local",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "test": "node --test"
   },
   "dependencies": {
     "http-proxy": "^1.18.1",

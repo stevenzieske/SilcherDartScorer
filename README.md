@@ -32,7 +32,7 @@ Silcher Dart Scorer manages competitive darts tournaments end-to-end:
 - **League phase** — Round-robin scheduler, configurable matches per player, live standings
 - **Knockout phase** — Top 4 or 8 players advance; consolation bracket gives every player a second match
 - **Live judging** — Mobile-friendly dart input pad; only one judge per match at a time
-- **Spectator views** — Live scores, checkout hints, animated match cards
+- **Spectator views** — Live scores, darts and average, checkout hints, knockout tree, winner celebration
 - **Stats** — Career averages, 180s, highest checkout, per-tournament history
 
 Match state is derived from an event log, so a turn can be undone and a screen can be reloaded at any time.
@@ -135,6 +135,8 @@ pnpm start
 | Any LAN device | http://darts.local (iOS, macOS, Windows 10+, Linux) |
 | Any LAN device (IP) | http://&lt;your-ip&gt; |
 
+The spectator screen shows a QR code for the IP address once another device in the same network has opened the app. The app cannot test this itself, because a firewall lets the host's own requests through. **Admin → Network access** shows the address to try and why the code is hidden.
+
 The proxy answers mDNS queries for `darts.local` itself (pure Node, no `dns-sd` or Avahi needed), so it works on macOS, Linux and Windows. `pnpm start` and `pnpm dev` use Unix shell syntax, so on Windows run the commands from `package.json` one by one. It advertises only the LAN address, not Docker bridges. To use a different hostname, set `MDNS_HOST=myname` before starting.
 
 - **Port 80** needs privileges on Linux and macOS. Either start on another port (`PORT=8080 pnpm start`, then use `http://darts.local:8080`) or allow it once on Linux: `sudo sysctl net.ipv4.ip_unprivileged_port_start=80`.
@@ -157,7 +159,7 @@ The host proxy reads these from the shell (`PORT=8080 pnpm start`):
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PORT` | `80` | Port the proxy listens on |
-| `MDNS_HOST` | `darts` | mDNS hostname (advertised as `<name>.local`). The QR code on the spectator screen always shows `http://darts.local`, without a port, so it does not follow `MDNS_HOST` or `PORT` |
+| `MDNS_HOST` | `darts` | mDNS hostname (advertised as `<name>.local`). The QR code uses the IP address instead |
 | `UPSTREAM` | `http://127.0.0.1:5173` | Where the proxy forwards to |
 
 > **Security note**: `ADMIN_PIN` is sent as a Bearer token over plain HTTP, so change it before using a shared network. Scoring needs no PIN: anyone on the network can start, score, undo and reset matches and delete quick matches. MongoDB (port 27017, no password) and the backend (port 3000) listen on this machine only; other devices go through the proxy.
@@ -205,6 +207,16 @@ cd apps/backend && MONGO_URI=mongodb://localhost:27017/dart_test pnpm test:e2e
 # Frontend layout and usability tests (Playwright, API and socket are mocked)
 # Once: cd apps/frontend && pnpm exec playwright install
 cd apps/frontend && pnpm test:ui
+
+# Proxy
+cd apps/proxy && pnpm test
+
+# Unit, proxy and UI tests together
+pnpm test
+
+# Whole tournaments against a throwaway database (needs Docker): every size and
+# correction through the API, then one clicked through admin, judge and spectator
+pnpm test:tournament
 ```
 
 ---
@@ -280,7 +292,7 @@ stateDiagram-v2
 - Initialises standings with zero values
 
 **3. Play league matches**
-- Admin starts each match (choosing who throws first)
+- Admin starts each match (choosing who throws first). A match cannot start while one of its players is still in another one
 - Judges enter throws via the judge pad
 - Standings update live after each completed match
 - Sorted by: Points → Leg difference → Legs won
@@ -289,6 +301,7 @@ stateDiagram-v2
 - Available when all league matches are complete
 - Top N players (by standing) seed into the bracket
 - Knockout legs can be overridden at this point (e.g. change from 2 to 3 legs)
+- From here on league matches can no longer be undone or reset
 - The first round (semi-finals, or quarter-finals with 8) is created immediately; later rounds created automatically as matches complete
 
 **5. Knockout play**
@@ -300,6 +313,7 @@ stateDiagram-v2
 **6. Complete**
 - Triggered automatically when all bracket positions are decided
 - Can also be triggered manually by admin
+- A player in an unfinished tournament cannot be deleted
 - Deleting a tournament removes its unfinished matches. Finished matches stay in the player stats as "Deleted tournament"
 
 ---
@@ -648,6 +662,12 @@ A quick match needs at least two different players. Undo and reset answer `400` 
 |--------|------|-------------|
 | `GET` | `/health` | `{status: 'ok'}` |
 | `GET` | `/network-ip` | `{ip}`: `HOST_IP`, or the detected LAN address |
+
+### Host proxy
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/proxy-status` | No `/api` prefix, answered by the proxy: `{lanIp, port, seenRemote}` |
 
 ### Backup (Admin only)
 

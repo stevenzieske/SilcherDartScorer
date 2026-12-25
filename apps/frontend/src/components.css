@@ -111,3 +111,22 @@ dialog.modal::backdrop { background: var(--overlay); }
   .btn, .input, .segment { min-height: 44px; }
   .btn-icon { width: 44px; height: 44px; }
 }
+
+/* Scoreboard: whose turn it is */
+.turn-panel { border: 2px solid transparent; border-radius: var(--radius); text-align: center; color: var(--text-muted); }
+.turn-panel[aria-current] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+
+/* Knockout tree: one box per match, one row per player */
+.match-box { display: flex; flex-direction: column; width: 100%; overflow: hidden; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.match-box[data-live] { border-color: var(--accent); }
+.match-side { display: flex; justify-content: space-between; gap: var(--space-3); padding: 6px var(--space-3); }
+.match-side + .match-side { border-top: 1px solid var(--border); }
+.match-side[data-won] { font-weight: 700; background: var(--accent-soft); }
+
+/* Winner celebration */
+@keyframes confetti-fall { from { transform: translateY(0) rotate(0); opacity: 1; } to { transform: translateY(260px) rotate(540deg); opacity: 0; } }
+@keyframes winner-in { 0% { opacity: 0; transform: scale(0.4); } 70% { opacity: 1; transform: scale(1.12); } 100% { opacity: 1; transform: scale(1); } }
+.confetti { position: absolute; top: -12px; width: 7px; height: 12px; border-radius: 2px; opacity: 0; animation: confetti-fall 2s ease-in 2 forwards; }
+.winner-name { animation: winner-in 0.6s ease-out 0.15s both; }
+.winner-star { font-size: 40px; line-height: 1; animation: winner-in 0.5s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } .winner-name, .winner-star { animation: none; } }

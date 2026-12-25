@@ -1,6 +1,14 @@
 import type { Ref } from 'react'
 import type { TurnData, buildCheckoutDisplay } from '@dart/shared'
 
+/** Darts thrown and three-dart average in one leg. */
+export function playerStats(turns: TurnData[], playerId: string) {
+    const mine = turns.filter(t => t.playerId === playerId)
+    const darts = mine.reduce((sum, t) => sum + t.darts.length, 0)
+    const average = darts === 0 ? '—' : ((mine.reduce((sum, t) => sum + t.turnScore, 0) / darts) * 3).toFixed(1)
+    return { darts, average }
+}
+
 /** One player's score on a live match screen (judge and spectator). */
 export function ScorePanel({ name, score, active, playerId, turns, legs, sets, ref }: {
     name: string
@@ -12,9 +20,7 @@ export function ScorePanel({ name, score, active, playerId, turns, legs, sets, r
     sets?: number
     ref?: Ref<HTMLDivElement>
 }) {
-    const mine = turns.filter(t => t.playerId === playerId)
-    const darts = mine.reduce((sum, t) => sum + t.darts.length, 0)
-    const average = darts === 0 ? '—' : ((mine.reduce((sum, t) => sum + t.turnScore, 0) / darts) * 3).toFixed(1)
+    const { darts, average } = playerStats(turns, playerId)
     const bust = active && typeof score === 'number' && score < 0
 
     return (

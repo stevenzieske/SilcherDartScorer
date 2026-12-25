@@ -5,6 +5,8 @@
   "packageManager": "pnpm@9.0.0",
   "scripts": {
     "dev": "pnpm --filter backend start:dev & pnpm --filter frontend dev & node --no-deprecation apps/proxy/index.js",
-    "start": "docker compose up -d && node --no-deprecation apps/proxy/index.js; docker compose down"
+    "start": "docker compose up -d && node --no-deprecation apps/proxy/index.js; docker compose down",
+    "test": "pnpm --filter backend test && node --test apps/proxy && pnpm --filter frontend test:ui",
+    "test:tournament": "bash scripts/test-tournament.sh"
   }
 }
