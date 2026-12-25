@@ -5,8 +5,8 @@ import { socket } from '../../socket/socket.client'
 import type { Match } from '@dart/shared'
 import { EVENTS } from '@dart/shared'
 import { serverMessage } from '../../api/serverMessage'
-import JudgeNameForm from '../../components/ui/JudgeNameForm'
-import { useJudgeName } from '../../hooks/useJudgeName'
+import JudgeForm from '../../components/ui/JudgeForm'
+import { useJudge } from '../../hooks/useJudge'
 import PageHeader from '../../components/ui/PageHeader'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import ThrowFirstDialog from '../../components/ui/ThrowFirstDialog'
@@ -23,9 +23,9 @@ export default function MatchSelect() {
     const [confirmStart, setConfirmStart] = useState<Match | null>(null)
     const [confirmReset, setConfirmReset] = useState<Match | null>(null)
     const { getName } = usePlayers()
-    const [judgeName, setJudgeName] = useJudgeName()
+    const judge = useJudge()
     const [renaming, setRenaming] = useState(false)
-    const needsName = !judgeName || renaming
+    const needsName = !judge.name || !judge.pin || renaming
 
     async function fetchMatches() {
         const [pendingRes, activeRes] = await Promise.all([
@@ -106,10 +106,10 @@ export default function MatchSelect() {
             <main className="max-w-lg mx-auto p-4 flex flex-col gap-6">
                 {error && <p className="text-danger" role="alert">{error}</p>}
                 {needsName ? (
-                    <JudgeNameForm initial={judgeName} onSave={name => { setJudgeName(name); setRenaming(false) }} />
+                    <JudgeForm name={judge.name} pin={judge.pin} onSave={(name, pin) => { judge.save(name, pin); setRenaming(false) }} />
                 ) : (
                     <p className="flex items-center justify-between gap-3 text-muted">
-                        <span className="truncate">Judging as {judgeName}</span>
+                        <span className="truncate">Judging as {judge.name}</span>
                         <button type="button" className="btn btn-outline btn-sm" onClick={() => setRenaming(true)}>Change</button>
                     </p>
                 )}

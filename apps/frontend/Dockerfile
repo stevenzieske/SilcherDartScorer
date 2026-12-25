@@ -1,4 +1,4 @@
-FROM node:22-alpine
+FROM node:22-alpine AS build
 
 RUN corepack enable && corepack prepare pnpm@9 --activate
 
@@ -15,12 +15,8 @@ RUN pnpm install --frozen-lockfile
 COPY packages/shared ./packages/shared
 COPY apps/frontend ./apps/frontend
 
-# Compile shared package so Vite can resolve types correctly
-WORKDIR /app/packages/shared
-RUN pnpm exec tsc
+RUN pnpm --filter @dart/shared build && pnpm --filter frontend build
 
-WORKDIR /app/apps/frontend
-
-EXPOSE 5173
-
-CMD ["pnpm", "dev", "--", "--host"]
+FROM nginx:1.29-alpine
+COPY apps/frontend/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/apps/frontend/dist /usr/share/nginx/html

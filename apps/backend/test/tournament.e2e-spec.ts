@@ -50,7 +50,10 @@ let seed = 1;
 const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
 
 const http = () => request(app.getHttpServer());
+process.env.ADMIN_PIN = '1234';
+process.env.JUDGE_PIN = '4321';
 const admin = { Authorization: 'Bearer 1234' };
+const judge = { Authorization: 'Bearer 4321' };
 
 async function get<T>(path: string): Promise<T> {
   return (await http().get(path).set(admin).expect(200)).body as T;
@@ -226,7 +229,7 @@ describe('matchmaking and operation', () => {
     await post(`/matches/${first._id}/start`);
     const overlapping = rest.find(m => m.players.some(p => first.players.includes(p)))!;
 
-    await http().post(`/matches/${overlapping._id}/start`).send({}).expect(400);
+    await http().post(`/matches/${overlapping._id}/start`).set(judge).send({}).expect(400);
 
     await play(first._id);
     await post(`/matches/${overlapping._id}/start`);
@@ -240,10 +243,47 @@ describe('matchmaking and operation', () => {
     await post(`/matches/${next._id}/start`);
     const { rules } = await state(first._id);
 
-    await http().post(`/matches/${first._id}/undo`).send(rules).expect(400);
+    await http().post(`/matches/${first._id}/undo`).set(judge).send(rules).expect(400);
 
     await play(next._id);
     await post(`/matches/${first._id}/undo`, rules);
+  });
+
+  it('needs a PIN to score a tournament match, and locks a guesser out', async () => {
+    const { id } = await createTournament(4);
+    const [match] = await matches(id);
+    const start = (auth: object, from: string) =>
+      http().post(`/matches/${match._id}/start`).set({ ...auth, 'x-client-ip': from }).send({ startingPlayerIndex: 0 });
+
+    await start({}, 'audience').expect(401);
+    await http().post(`/matches/${match._id}/reset`).expect(401);
+    await http().get('/auth/judge').set(judge).expect(200);
+    await http().get('/admin/backup/export').set(judge).expect(401);
+    for (let i = 0; i < 10; i++) await start({ Authorization: 'Bearer 0000' }, 'guesser').expect(401);
+    await start(judge, 'guesser').expect(429);
+    await start(judge, 'table').expect(201);
+  });
+
+  it('gives running matches their own board and frees it again', async () => {
+    const { id } = await createTournament(6);
+    const all = await matches(id) as (Match & { board: number | null })[];
+    const [first, ...rest] = all;
+    const busy = new Set(first.players);
+    const others = rest.filter(m => !m.players.some(p => busy.has(p)));
+    const second = others[0];
+    const third = others.find(m => !m.players.some(p => second.players.includes(p)))!;
+    const board = async (m: Match) => (await get<{ board: number | null }>(`/matches/${m._id}`)).board;
+    const start = (m: Match) => post(`/matches/${m._id}/start`, { startingPlayerIndex: 0 });
+
+    await start(first);
+    await start(second);
+    await start(third);
+    expect([await board(first), await board(second), await board(third)]).toEqual([1, 2, null]);
+
+    await post(`/matches/${first._id}/reset`);
+    expect(await board(first)).toBeNull();
+    await start(first);
+    expect(await board(first)).toBe(1);
   });
 
   it('keeps a player who is in a running tournament', async () => {
@@ -269,7 +309,7 @@ describe('matchmaking and operation', () => {
     await post(`/matches/${match._id}/start`);
     const body = throwBody(await state(match._id), ['T20', 'T20', 'T20']);
 
-    const answers = await Promise.all([1, 2].map(() => http().post(`/matches/${match._id}/throw`).send(body)));
+    const answers = await Promise.all([1, 2].map(() => http().post(`/matches/${match._id}/throw`).set(judge).send(body)));
 
     expect(answers.map(a => a.status).sort()).toEqual([201, 409]);
     expect((await state(match._id)).currentLeg.turns).toHaveLength(1);
@@ -281,7 +321,7 @@ describe('matchmaking and operation', () => {
     await post(`/matches/${match._id}/start`);
     await http().patch(`/matches/${match._id}/pause`).set(admin).expect(200);
 
-    await http().post(`/matches/${match._id}/throw`).send(throwBody(await state(match._id), ['20'])).expect(400);
+    await http().post(`/matches/${match._id}/throw`).set(judge).send(throwBody(await state(match._id), ['20'])).expect(400);
 
     await http().patch(`/matches/${match._id}/resume`).set(admin).expect(200);
     await play(match._id);
@@ -316,7 +356,7 @@ describe('correcting mistakes', () => {
 
     const final = (await tournament(id)).knockoutRounds.find(r => r.roundName === 'Final')!.slots[0];
     await post(`/matches/${final.matchId}/start`);
-    await http().post(`/matches/${semi1._id}/reset`).expect(400);
+    await http().post(`/matches/${semi1._id}/reset`).set(judge).expect(400);
   });
 
   it('leaves the league alone once the knockout is seeded from it', async () => {
@@ -325,8 +365,8 @@ describe('correcting mistakes', () => {
     const [league] = await matches(id);
     await post(`/tournaments/${id}/advance-knockout`);
 
-    await http().post(`/matches/${league._id}/reset`).expect(400);
-    await http().post(`/matches/${league._id}/undo`).send((await state(league._id)).rules).expect(400);
+    await http().post(`/matches/${league._id}/reset`).set(judge).expect(400);
+    await http().post(`/matches/${league._id}/undo`).set(judge).send((await state(league._id)).rules).expect(400);
   });
 
   it('continues a tournament restored from a backup', async () => {

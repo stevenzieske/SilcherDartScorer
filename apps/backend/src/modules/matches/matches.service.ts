@@ -11,6 +11,7 @@ import { computeTurn, rebuildMatchState } from "../../core/match-engine/match-en
 import { parseNotation } from "../../core/match-engine/dart-parser";
 import { advanceBracket } from "../../core/scheduler/knockout-generator";
 import { createLock } from "../../common/lock";
+import { rankStandings } from '../../core/standings/rank'
 
 function placementsOf(rounds: BracketRound[]): Record<string, number> {
     const placements: Record<string, number> = {}
@@ -133,6 +134,7 @@ export class MatchesService {
         }
         await this.refuseDoubleBooking(match)
 
+        match.board = await this.freeBoard(match)
         match.status = MatchStatus.Active
         match.startedAt = new Date().toISOString()
         match.startingPlayerIndex = startingPlayerIndex
@@ -155,6 +157,20 @@ export class MatchesService {
         if (busy) {
             throw new BadRequestException('One of these players is still playing another match. Finish or reset it first.')
         }
+    }
+
+    /** The match's board if nobody else has it, else the lowest free one; none when all are in use. */
+    private async freeBoard(match: MatchDocument): Promise<number | null> {
+        if (!match.tournamentId) return null
+        const tournament = await this.tournamentModel.findById(match.tournamentId).exec()
+        const running = await this.matchModel.find({
+            tournamentId: match.tournamentId,
+            status: { $in: [MatchStatus.Active, MatchStatus.Paused] },
+        }).exec()
+        const taken = new Set(running.map(m => m.board))
+        const boards = Array.from({ length: tournament?.rules.boardCount ?? 0 }, (_, i) => i + 1)
+        if (match.board && !taken.has(match.board)) return match.board
+        return boards.find(board => !taken.has(board)) ?? null
     }
 
     /** The knockout is seeded from the league, so its results are fixed from then on. */
@@ -288,7 +304,10 @@ export class MatchesService {
         // Refuses before anything is deleted
         await this.refuseSeededLeague(match)
         // Undoing the winning dart puts both players back on a board
-        if (wasCompleted) await this.refuseDoubleBooking(match)
+        if (wasCompleted) {
+            await this.refuseDoubleBooking(match)
+            match.board = await this.freeBoard(match)
+        }
         const reversal = wasCompleted ? await this.planKnockoutReversal(match) : null
         const deleted = await this.matchEventsService.deleteLastThrow(id)
         if (!deleted) throw new BadRequestException('Nothing to undo')
@@ -356,6 +375,7 @@ export class MatchesService {
         match.markModified('setsWon')
         match.winnerId = null
         match.judgeName = null
+        match.board = null
         match.startedAt = null
         match.currentLegNumber = 1
         await match.save()
@@ -639,16 +659,14 @@ export class MatchesService {
             }
         })
 
-        standings.sort((a, b) =>
-            b.points - a.points ||
-            b.legDifference - a.legDifference ||
-            b.legsWon - a.legsWon
-        )
+        const results = completedMatches.flatMap(m => m.winnerId
+            ? [{ winner: m.winnerId, loser: m.players.find(p => p !== m.winnerId)! }] : [])
+        const ranked = rankStandings(standings, results)
 
-        tournament.standings = standings as any
+        tournament.standings = ranked as any
         tournament.markModified('standings')
         await tournament.save()
 
-        this.eventEmitter.emit('tournament.standings.updated', { tournamentId, standings })
+        this.eventEmitter.emit('tournament.standings.updated', { tournamentId, standings: ranked })
     }
 }

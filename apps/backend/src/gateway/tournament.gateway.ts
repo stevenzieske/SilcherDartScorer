@@ -4,6 +4,7 @@ import { InjectModel } from "@nestjs/mongoose";
 import { ConnectedSocket, MessageBody, OnGatewayDisconnect, OnGatewayInit, SubscribeMessage, WebSocketGateway, WebSocketServer } from "@nestjs/websockets";
 import { Model } from "mongoose";
 import { Server, Socket } from 'socket.io'
+import { clientIp, PinService } from "../modules/auth/pin.service";
 import { MatchEventsService } from "../modules/match-events/match-events.service";
 import { MatchDocument, MatchModel } from "../modules/matches/match.schema";
 import type { DartInProgressData, DartThrow } from "@dart/shared";
@@ -22,7 +23,11 @@ export class TournamentGateway implements OnGatewayInit, OnGatewayDisconnect {
         @InjectModel(MatchModel.name)
         private readonly matchModel: Model<MatchDocument>,
         private readonly matchEventsService: MatchEventsService,
+        private readonly pins: PinService,
     ) { }
+
+    /** Quick matches score without a PIN; remembered, so their darts stay in order. */
+    private readonly quickMatches = new Set<string>()
 
     afterInit(server: Server) {
         this.server = server
@@ -57,9 +62,17 @@ export class TournamentGateway implements OnGatewayInit, OnGatewayDisconnect {
 
     @SubscribeMessage(EVENTS.JUDGE_CLAIM_MATCH)
     handleJudgeClaim(
-        @MessageBody() data: { matchId: string; judgeId: string; judgeName?: string },
+        @MessageBody() data: { matchId: string; judgeId: string; judgeName?: string; pin?: string },
         @ConnectedSocket() client: Socket,
-    ): { ok: boolean } {
+    ): { ok: boolean; reason?: 'pin' | 'locked' } {
+        // Only tournament matches are claimed. The role stays with the connection, for its darts
+        try {
+            client.data.role = this.pins.role(data.pin, clientIp(client.handshake.headers, client.handshake.address))
+        } catch {
+            return { ok: false, reason: 'locked' }
+        }
+        if (!client.data.role) return { ok: false, reason: 'pin' }
+
         const holder = claims.get(data.matchId)
         if (holder && holder.judgeId !== data.judgeId) return { ok: false }
 
@@ -118,7 +131,18 @@ export class TournamentGateway implements OnGatewayInit, OnGatewayDisconnect {
     handleDartThrown(
         @MessageBody() data: { matchId: string; darts: DartThrow[]; playerId: string; remainingBefore: number },
         @ConnectedSocket() client: Socket,
-    ) {
+    ): void | Promise<void> {
+        const { matchId } = data
+        if (typeof matchId !== 'string') return
+        if (client.data.role || this.quickMatches.has(matchId)) return this.showDarts(data)
+        return this.matchModel.exists({ _id: matchId, isQuickMatch: true }).then(quick => {
+            if (!quick) return
+            this.quickMatches.add(matchId)
+            this.showDarts(data)
+        }, () => {})
+    }
+
+    private showDarts(data: { matchId: string; darts: DartThrow[]; playerId: string; remainingBefore: number }) {
         const { matchId, darts, playerId, remainingBefore } = data
 
         if (!darts || darts.length === 0) {

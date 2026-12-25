@@ -15,12 +15,10 @@ RUN pnpm install --frozen-lockfile
 COPY packages/shared ./packages/shared
 COPY apps/backend ./apps/backend
 
-# Compile shared package to JS so the backend can require() it at runtime
-WORKDIR /app/packages/shared
-RUN pnpm exec tsc
+RUN pnpm --filter @dart/shared build && pnpm --filter backend build
 
 WORKDIR /app/apps/backend
 
 EXPOSE 3000
 
-CMD ["pnpm", "start:dev"]
+CMD ["node", "dist/main"]

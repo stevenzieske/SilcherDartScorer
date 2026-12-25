@@ -455,4 +455,17 @@ describe('MatchesService', () => {
         await service.reset('match1')
         expect((match as { judgeName?: string | null }).judgeName).toBeNull()
     })
+
+    it('puts a started tournament match on the lowest free board', async () => {
+        const match = makeMockMatch({ status: MatchStatus.Pending, tournamentId: 't1' })
+        mockFindById.mockReturnValue({ exec: jest.fn().mockResolvedValue(match) })
+        tournamentModel.findById.mockReturnValue({ exec: jest.fn().mockResolvedValue({ rules: { boardCount: 3 } }) })
+        const taken = jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([{ board: 1 }, { board: 3 }]) })
+        Object.assign(matchModel, { find: taken })
+
+        await service.start('match1')
+
+        expect((match as { board?: number | null }).board).toBe(2)
+        expect(taken).toHaveBeenCalledWith({ tournamentId: 't1', status: { $in: [MatchStatus.Active, MatchStatus.Paused] } })
+    })
 })

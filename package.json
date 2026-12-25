@@ -5,7 +5,7 @@
   "packageManager": "pnpm@9.0.0",
   "scripts": {
     "dev": "pnpm --filter backend start:dev & pnpm --filter frontend dev & node --no-deprecation apps/proxy/index.js",
-    "start": "docker compose up -d && node --no-deprecation apps/proxy/index.js; docker compose down",
+    "start": "node apps/proxy/pins.js && mkdir -p backups && { (docker compose build || echo 'WARNING: the build failed. Starting the PREVIOUS version, which may lack recent fixes and the PIN checks.') && docker compose up -d && node --no-deprecation apps/proxy/index.js; docker compose down; }",
     "test": "pnpm --filter backend test && node --test apps/proxy && pnpm --filter frontend test:ui",
     "test:tournament": "bash scripts/test-tournament.sh"
   }

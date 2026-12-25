@@ -103,11 +103,9 @@ git clone <repo-url>
 cd SilcherDartScorer
 ```
 
-### 2 — Create environment file
+### 2 — PINs
 
-```bash
-echo 'ADMIN_PIN=choose-a-pin' > .env   # see Configuration
-```
+Nothing to do: the first `pnpm start` adds a random `ADMIN_PIN` and `JUDGE_PIN` to `.env` and prints both on every start. To choose your own, put them in `.env` yourself (see Configuration).
 
 ### 3 — Install dependencies (the host proxy needs them)
 
@@ -121,7 +119,7 @@ pnpm install
 docker compose build
 ```
 
-First build takes ~2 minutes (installs all dependencies, compiles the shared package). Subsequent starts are fast. Build again after pulling changes that add or update packages.
+The images contain the built app, so a change to the code takes effect with the next build. `pnpm start` builds first. Without internet the build can fail; `pnpm start` then warns and starts the last built version, so **start once online before the tournament**.
 
 ### 5 — Start the app
 
@@ -151,7 +149,8 @@ Docker Compose reads these from `.env` in the project root:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `ADMIN_PIN` | `1234` | PIN for the admin area: tournaments, editing and deleting players, backup |
+| `ADMIN_PIN` | random | PIN for the admin area: tournaments, editing and deleting players, backup. `pnpm start` refuses `1234` |
+| `JUDGE_PIN` | random | PIN judges enter to start, score, undo and reset tournament matches. The admin PIN works too |
 | `HOST_IP` | _(auto)_ | LAN IP returned by `GET /network-ip` (the app itself does not use it) |
 
 The host proxy reads these from the shell (`PORT=8080 pnpm start`):
@@ -162,7 +161,7 @@ The host proxy reads these from the shell (`PORT=8080 pnpm start`):
 | `MDNS_HOST` | `darts` | mDNS hostname (advertised as `<name>.local`). The QR code uses the IP address instead |
 | `UPSTREAM` | `http://127.0.0.1:5173` | Where the proxy forwards to |
 
-> **Security note**: `ADMIN_PIN` is sent as a Bearer token over plain HTTP, so change it before using a shared network. Scoring needs no PIN: anyone on the network can start, score, undo and reset matches and delete quick matches. MongoDB (port 27017, no password) and the backend (port 3000) listen on this machine only; other devices go through the proxy.
+> **Security note**: PINs travel over plain HTTP, so they keep out guests, not someone who records the network traffic. After 10 wrong PINs a device is refused for five minutes; devices behind one extra router count as one. Quick matches and creating players need no PIN. MongoDB (no password) and the backend listen on this machine only; other devices go through the proxy.
 
 ---
 
@@ -176,11 +175,7 @@ pnpm start
 
 Starts all Docker services, then launches the host-level proxy on port 80. The proxy handles LAN routing and answers mDNS for `darts.local`. Press **Ctrl+C** to stop everything cleanly.
 
-The first page load after startup may take 15–30 seconds while Vite compiles inside the container. Watch progress with:
-
-```bash
-docker logs -f dart-frontend
-```
+The app runs as built images: nginx serves the frontend and the backend runs compiled. Editing files or switching branches does not change the running app.
 
 ### Development (hot-reload)
 
@@ -283,7 +278,7 @@ stateDiagram-v2
   - Matches per player (e.g. 3 → each player plays ~3 league games)
   - League legs to win (e.g. 2 → first to 2 legs wins a match)
   - Knockout legs to win (e.g. 3 → best of 5 in knockout)
-  - Number of boards (saved, but matches are not assigned to boards yet)
+  - Number of boards (a started match gets the lowest free one; with all in use it starts without a board)
   - Knockout size (top 4 or top 8 advance)
 
 **2. Start tournament**
@@ -295,7 +290,7 @@ stateDiagram-v2
 - Admin starts each match (choosing who throws first). A match cannot start while one of its players is still in another one
 - Judges enter throws via the judge pad
 - Standings update live after each completed match
-- Sorted by: Points → Leg difference → Legs won
+- Sorted by: points → leg difference → legs won → direct matches (only if all tied players have met) → 3-dart average
 
 **4. Advance to knockout**
 - Available when all league matches are complete
@@ -573,6 +568,7 @@ All routes are prefixed with `/api` by the Vite server, which forwards them to t
 | Method | Path | Guard | Description |
 |--------|------|-------|-------------|
 | `GET` | `/auth/verify` | Admin | Verify PIN; returns `{ok: true}` |
+| `GET` | `/auth/judge` | Judge or admin | Verify a PIN. Starting, throwing, undoing and resetting a tournament match need one too |
 
 ### Players
 
@@ -609,7 +605,7 @@ All routes are prefixed with `/api` by the Vite server, which forwards them to t
     "matchesPerPlayer": 3,    // target league matches per player
     "groupLegsToWin": 2,      // legs to win a league match
     "knockoutLegsToWin": 3,   // legs to win a knockout match
-    "boardCount": 2,          // stored, not used yet
+    "boardCount": 2,          // matches get a board number when started
     "knockoutSize": 4         // 4 | 8 players advance
   }
 }
@@ -839,6 +835,8 @@ Manages the full socket lifecycle for any screen that displays a live match:
 ---
 
 ## Backup & Restore
+
+While the app runs under Docker, a backup is written to `backups/` within a minute of any change (the newest 1000 are kept). Restore one with **Import** below. They are on the same computer as the database, so copy one elsewhere now and then.
 
 Accessible from `/admin` → Data section.
 

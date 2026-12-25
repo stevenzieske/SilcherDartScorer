@@ -2,18 +2,20 @@ import type { Server, Socket } from 'socket.io'
 import { EVENTS } from '@dart/shared'
 import { TournamentGateway } from './tournament.gateway'
 
+const pins = { role: (pin: unknown) => pin === 'ok' ? 'judge' as const : null } as never
+
 describe('TournamentGateway judge claims', () => {
     let gateway: TournamentGateway
     let emit: jest.Mock
 
-    const socket = (id: string) => ({ id, join: jest.fn(), emit: jest.fn() }) as unknown as Socket
+    const socket = (id: string) => ({ id, join: jest.fn(), emit: jest.fn(), data: {}, handshake: { headers: {} } }) as unknown as Socket
     const claim = (client: Socket, judgeId: string, matchId = 'm1') =>
-        gateway.handleJudgeClaim({ matchId, judgeId }, client)
+        gateway.handleJudgeClaim({ matchId, judgeId, pin: 'ok' }, client)
     const claims = () => emit.mock.calls.filter(c => c[0] === EVENTS.JUDGE_CLAIMS_UPDATED).at(-1)?.[1]
 
     beforeEach(() => {
         emit = jest.fn()
-        gateway = new TournamentGateway({} as never, {} as never)
+        gateway = new TournamentGateway({} as never, {} as never, pins)
         gateway.server = { to: () => ({ emit }) } as unknown as Server
     })
 
@@ -64,14 +66,14 @@ describe('TournamentGateway judge names', () => {
     let gateway: TournamentGateway
     let update: jest.Mock
     let emit: jest.Mock
-    const client = { id: 'n', join: jest.fn(), emit: jest.fn() } as unknown as Socket
+    const client = { id: 'n', join: jest.fn(), emit: jest.fn(), data: {}, handshake: { headers: {} } } as unknown as Socket
     const claim = (judgeName: unknown) =>
-        gateway.handleJudgeClaim({ matchId: 'm1', judgeId: 'j', judgeName: judgeName as string }, client)
+        gateway.handleJudgeClaim({ matchId: 'm1', judgeId: 'j', judgeName: judgeName as string, pin: 'ok' }, client)
 
     beforeEach(() => {
         emit = jest.fn()
         update = jest.fn().mockReturnValue({ exec: () => Promise.resolve({ tournamentId: 't1' }) })
-        gateway = new TournamentGateway({ findOneAndUpdate: update } as never, {} as never)
+        gateway = new TournamentGateway({ findOneAndUpdate: update } as never, {} as never, pins)
         gateway.server = { to: () => ({ emit }) } as unknown as Server
     })
     afterEach(() => gateway.handleDisconnect(client))
@@ -87,7 +89,35 @@ describe('TournamentGateway judge names', () => {
 
     it('ignores a missing, empty or malformed name', () => {
         for (const name of [undefined, '   ', { $gt: '' }]) claim(name)
-        gateway.handleJudgeClaim({ matchId: { $ne: 'x' } as never, judgeId: 'j', judgeName: 'Kim' }, client)
+        gateway.handleJudgeClaim({ matchId: { $ne: 'x' } as never, judgeId: 'j', judgeName: 'Kim', pin: 'ok' }, client)
         expect(update).not.toHaveBeenCalled()
+    })
+})
+
+describe('TournamentGateway without the judge PIN', () => {
+    let gateway: TournamentGateway
+    let emit: jest.Mock
+    let quick: boolean
+    const client = () => ({ id: 'x', data: {}, handshake: { headers: {} } }) as unknown as Socket
+    const dart = { matchId: 'm1', darts: [{ notation: 'T20', score: 60 }], playerId: 'p', remainingBefore: 501 }
+
+    beforeEach(() => {
+        emit = jest.fn()
+        gateway = new TournamentGateway({ exists: () => Promise.resolve(quick ? { _id: 'm1' } : null) } as never, {} as never, pins)
+        gateway.server = { to: () => ({ emit }) } as unknown as Server
+    })
+
+    it('refuses the claim', () => {
+        expect(gateway.handleJudgeClaim({ matchId: 'm1', judgeId: 'j', pin: 'no' }, client())).toEqual({ ok: false, reason: 'pin' })
+    })
+
+    it('shows no darts for a tournament match, but does for a quick match', async () => {
+        quick = false
+        await gateway.handleDartThrown(dart, client())
+        expect(emit).not.toHaveBeenCalled()
+
+        quick = true
+        await gateway.handleDartThrown(dart, client())
+        expect(emit).toHaveBeenCalledWith(EVENTS.DART_IN_PROGRESS, expect.objectContaining({ matchId: 'm1' }))
     })
 })

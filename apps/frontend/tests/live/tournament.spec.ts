@@ -83,6 +83,7 @@ test('six players, from the new tournament to the winner', async ({ browser }) =
     // One match watched from the start: the spectator sees it live and then celebrated
     await judge.goto('/judge')
     await judge.getByLabel('Your name').fill('Kim')
+    await judge.getByLabel('Judge PIN').fill('4321')
     await judge.getByRole('button', { name: 'Continue' }).click()
     await judge.getByRole('button', { name: 'Start', exact: true }).first().click()
     await judge.getByRole('dialog').getByRole('button').first().click()

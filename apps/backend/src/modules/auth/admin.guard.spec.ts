@@ -1,6 +1,7 @@
 import { ExecutionContext, UnauthorizedException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { AdminGuard } from './admin.guard'
+import { PinService } from './pin.service'
 
 function makeContext(authHeader: string): ExecutionContext {
     return {
@@ -17,7 +18,7 @@ describe('AdminGuard', () => {
 
     beforeEach(() => {
         const config = { get: jest.fn().mockReturnValue('1234') } as unknown as ConfigService
-        guard = new AdminGuard(config)
+        guard = new AdminGuard(new PinService(config))
     })
 
     it('returns true for correct PIN', () => {

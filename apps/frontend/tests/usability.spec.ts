@@ -15,10 +15,10 @@ const state = {
 const api = (path: string) => (url: URL) => url.pathname === `/api${path}`
 
 /** Minimal Socket.IO server: records what the client emits and lets a test drop the connection. */
-async function mockSocket(page: Page, claimOk = true) {
+async function mockSocket(page: Page, claimOk = true, reason?: string) {
     const sockets: WebSocketRoute[] = []
     const emitted: string[] = []
-    const claims: { judgeName?: string }[] = []
+    const claims: { judgeName?: string; pin?: string }[] = []
     await page.routeWebSocket(/socket\.io/, ws => {
         sockets.push(ws)
         ws.onMessage(msg => {
@@ -29,7 +29,7 @@ async function mockSocket(page: Page, claimOk = true) {
                 const [event, data] = JSON.parse(json)
                 if (event === 'judge:claim') claims.push(data)
                 emitted.push(event)
-                if (event === 'judge:claim') ws.send(`43${ackId}[{"ok":${claimOk}}]`)
+                if (event === 'judge:claim') ws.send(`43${ackId}[{"ok":${claimOk}${reason ? `,"reason":"${reason}"` : ''}}]`)
             }
         })
         ws.send('0{"sid":"e","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}')
@@ -39,7 +39,13 @@ async function mockSocket(page: Page, claimOk = true) {
 }
 
 async function mockMatch(page: Page) {
-    await page.addInitScript(() => localStorage.setItem('judgeName', 'Kim'))
+    // Only on the first load, so a test that drops the PIN stays without it
+    await page.addInitScript(() => {
+        if (sessionStorage.getItem('set')) return
+        sessionStorage.setItem('set', '1')
+        localStorage.setItem('judgeName', 'Kim')
+        localStorage.setItem('judgePin', '4321')
+    })
     await page.route(api('/players'), r => r.fulfill({ json: players }))
     await page.route(api('/matches/m1'), r => r.fulfill({ json: match }))
     await page.route(api('/matches/m1/state'), r => r.fulfill({ json: state }))
@@ -238,29 +244,67 @@ test('a nickname can be removed', async ({ page }) => {
     await expect.poll(() => body.nickname).toBe('')
 })
 
-test('a judge says their name before the match is claimed', async ({ page }) => {
+const pinCheck = (page: Page) => page.route(api('/auth/judge'), r =>
+    r.fulfill({ status: r.request().headers().authorization === 'Bearer 4321' ? 200 : 401, json: {} }))
+
+test('a judge gives name and PIN before the match is claimed', async ({ page }) => {
     const socket = await mockSocket(page)
+    await pinCheck(page)
     await page.route(api('/players'), r => r.fulfill({ json: players }))
     await page.route(api('/matches/m1'), r => r.fulfill({ json: match }))
     await page.route(api('/matches/m1/state'), r => r.fulfill({ json: state }))
     await page.goto('/judge/matches/m1')
 
-    await expect(page.getByLabel('Your name')).toBeVisible()
-    expect(socket.claims).toHaveLength(0)
     await page.getByLabel('Your name').fill('  Kim  ')
+    await page.getByLabel('Judge PIN').fill('0000')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await expect(page.getByRole('alert')).toContainText('Incorrect PIN')
+    expect(socket.claims).toHaveLength(0)
+
+    await page.getByLabel('Judge PIN').fill('4321')
     await page.getByRole('button', { name: 'Continue' }).click()
 
-    await expect.poll(() => socket.claims.map(c => c.judgeName)).toEqual(['Kim'])
+    await expect.poll(() => socket.claims.map(c => [c.judgeName, c.pin])).toEqual([['Kim', '4321']])
     await expect(page.getByRole('button', { name: '20', exact: true })).toBeVisible()
 })
 
-test('the match list asks for the judge name once and lets it be changed', async ({ page }) => {
+test('a turn refused for the PIN is kept and sent with the new one', async ({ page }) => {
     await mockSocket(page)
+    await mockMatch(page)
+    await pinCheck(page)
+    const sent: (string | undefined)[] = []
+    await page.route(api('/matches/m1/throw'), r => {
+        sent.push(r.request().headers().authorization)
+        return r.fulfill({ status: sent.length === 1 ? 401 : 201, json: {} })
+    })
+    await page.goto('/judge/matches/m1')
+
+    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '20', exact: true }).click()
+    await page.getByLabel('Judge PIN').fill('4321')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.getByRole('button', { name: 'Retry' }).click()
+
+    await expect.poll(() => sent).toEqual(['Bearer 4321', 'Bearer 4321'])
+})
+
+test('a claim refused for the PIN asks for it again', async ({ page }) => {
+    await mockSocket(page, false, 'pin')
+    await mockMatch(page)
+    await page.goto('/judge/matches/m1')
+
+    await expect(page.getByLabel('Judge PIN')).toBeVisible()
+    await expect(page.getByLabel('Your name')).toHaveValue('Kim')
+})
+
+test('the match list asks for name and PIN once and lets the name be changed', async ({ page }) => {
+    await mockSocket(page)
+    await pinCheck(page)
     await page.route(api('/players'), r => r.fulfill({ json: players }))
     await page.route(url => url.pathname === '/api/matches', r => r.fulfill({ json: [] }))
     await page.goto('/judge')
 
     await page.getByLabel('Your name').fill('Kim')
+    await page.getByLabel('Judge PIN').fill('4321')
     await page.getByRole('button', { name: 'Continue' }).click()
     await expect(page.getByText('Judging as Kim')).toBeVisible()
     await page.reload()
@@ -268,4 +312,19 @@ test('the match list asks for the judge name once and lets it be changed', async
 
     await page.getByRole('button', { name: 'Change' }).click()
     await expect(page.getByLabel('Your name')).toHaveValue('Kim')
+    await expect(page.getByLabel('Judge PIN')).toHaveCount(0)
+})
+
+test('the judge sees the new board after an undo moved the match', async ({ page }) => {
+    let board = 1
+    await mockSocket(page)
+    await mockMatch(page)
+    await page.route(api('/matches/m1'), r => r.fulfill({ json: { ...match, board } }))
+    await page.route(api('/matches/m1/undo'), r => { board = 2; return r.fulfill({ json: { undoneNotations: [] } }) })
+    await page.goto('/judge/matches/m1')
+    await expect(page.getByText('Board 1')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Undo' }).click()
+
+    await expect(page.getByText('Board 2')).toBeVisible()
 })

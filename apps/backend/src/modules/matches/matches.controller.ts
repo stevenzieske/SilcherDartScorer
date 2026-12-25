@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { MatchesService } from "./matches.service";
 import { AdminGuard } from "../auth/admin.guard";
+import { ScoreGuard } from "./score.guard";
 import { ZodPipe } from "../../common/zod.pipe";
 import { CreateQuickMatchSchema, MatchRulesSchema, StartMatchSchema, SubmitThrowSchema } from "@dart/shared";
 import type { CreateQuickMatchDto, MatchRulesDto, StartMatchDto, SubmitThrowDto } from "@dart/shared";
@@ -48,11 +49,13 @@ export class MatchesController {
     }
 
     @Post(':id/start')
+    @UseGuards(ScoreGuard)
     start(@Param('id') id: string, @Body(new ZodPipe(StartMatchSchema)) body: StartMatchDto) {
         return this.matchesService.start(id, body.startingPlayerIndex)
     }
 
     @Post(':id/throw')
+    @UseGuards(ScoreGuard)
     throw(@Param('id') id: string, @Body(new ZodPipe(SubmitThrowSchema)) body: SubmitThrowDto) {
         return this.matchesService.submitThrow(
             id,
@@ -68,11 +71,13 @@ export class MatchesController {
     }
 
     @Post(':id/undo')
+    @UseGuards(ScoreGuard)
     undo(@Param('id') id: string, @Body(new ZodPipe(MatchRulesSchema)) body: MatchRulesDto) {
         return this.matchesService.undo(id, body)
     }
 
     @Post(':id/reset')
+    @UseGuards(ScoreGuard)
     reset(@Param('id') id: string) {
         return this.matchesService.reset(id)
     }

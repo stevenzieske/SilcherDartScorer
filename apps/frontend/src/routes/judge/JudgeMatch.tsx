@@ -1,5 +1,6 @@
-import { useJudgeName } from '../../hooks/useJudgeName'
-import JudgeNameForm from '../../components/ui/JudgeNameForm'
+import { useJudge } from '../../hooks/useJudge'
+import { dropJudgePin } from '../../api/judgePin'
+import JudgeForm from '../../components/ui/JudgeForm'
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import http from '../../api/client'
@@ -41,7 +42,8 @@ export default function JudgeMatch() {
     const [unsent, setUnsent] = useState<{ before: string | null; turn: number } | null>(null)
     // Set while another judge holds this match
     const [refused, setRefused] = useState(false)
-    const [judgeName, setJudgeName] = useJudgeName()
+    const judge = useJudge()
+    const signedIn = !!judge.name && !!judge.pin
     const { getName } = usePlayers()
     const playerScrollRef = useRef<HTMLDivElement>(null)
     const playerPanelRefs = useRef<(HTMLDivElement | null)[]>([])
@@ -49,11 +51,15 @@ export default function JudgeMatch() {
     useMatchSocket(id!)
 
     function claim() {
-        socket.emit(EVENTS.JUDGE_CLAIM_MATCH, { matchId: id!, judgeId: JUDGE_ID, judgeName }, res => setRefused(!res.ok))
+        socket.emit(EVENTS.JUDGE_CLAIM_MATCH, { matchId: id!, judgeId: JUDGE_ID, judgeName: judge.name, pin: judge.pin }, res => {
+            if (res.reason === 'pin') return dropJudgePin()
+            if (res.reason === 'locked') return setError('Too many wrong PINs. Wait five minutes.')
+            setRefused(!res.ok)
+        })
     }
 
     useOnReconnect(() => {
-        if (match && !match.isQuickMatch && judgeName) claim()
+        if (match && !match.isQuickMatch && signedIn) claim()
     })
 
     useEffect(() => {
@@ -63,11 +69,11 @@ export default function JudgeMatch() {
     // Only claim/release for non-quick matches
     useEffect(() => {
         if (!match) return
-        if (!match.isQuickMatch && judgeName) {
+        if (!match.isQuickMatch && signedIn) {
             claim()
             return () => { socket.emit(EVENTS.JUDGE_RELEASE_MATCH, { matchId: id! }) }
         }
-    }, [id, match?.isQuickMatch, judgeName])
+    }, [id, match?.isQuickMatch, judge.name, judge.pin])
 
 
     const leg = matchState?.currentLeg
@@ -176,6 +182,8 @@ export default function JudgeMatch() {
         try {
             const res = await http.post<{ undoneNotations: string[] }>(`/matches/${id}/undo`, rules)
             setPendingDarts(res.data.undoneNotations)
+            // Undoing a winning dart can move the match to another board
+            http.get<Match>(`/matches/${id}`).then(r => setMatch(r.data)).catch(() => {})
         } catch (e) {
             setError(serverMessage(e, 'Nothing to undo'))
         }
@@ -183,10 +191,10 @@ export default function JudgeMatch() {
 
     if (!match) return <Loading />
 
-    if (!match.isQuickMatch && !judgeName) return (
+    if (!match.isQuickMatch && !signedIn) return (
         <div className="min-h-screen bg-bg text-fg">
             <PageHeader title="Judge a match" back="/judge" backLabel="Match list" />
-            <main className="max-w-lg mx-auto p-4"><JudgeNameForm initial="" onSave={setJudgeName} /></main>
+            <main className="max-w-lg mx-auto p-4"><JudgeForm name={judge.name} pin={judge.pin} onSave={judge.save} /></main>
         </div>
     )
 

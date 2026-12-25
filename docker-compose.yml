@@ -1,6 +1,6 @@
 services:
   mongodb:
-    image: mongo:latest
+    image: mongo:9.0.9 # pinned: an upgrade must not happen by accident
     container_name: dart-mongodb
     restart: unless-stopped
     ports:
@@ -21,15 +21,15 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     environment:
-      NODE_ENV: development
+      NODE_ENV: production
       PORT: 3000
       MONGO_URI: mongodb://mongodb:27017/dart_tracker
-      ADMIN_PIN: ${ADMIN_PIN:-1234}
+      ADMIN_PIN: ${ADMIN_PIN:-}
+      JUDGE_PIN: ${JUDGE_PIN:-}
+      BACKUP_DIR: /backups
       HOST_IP: ${HOST_IP:-}
     volumes:
-      - ./apps/backend/src:/app/apps/backend/src
-      - ./packages/shared/src:/app/packages/shared/src
-      - ./packages/shared/dist:/app/packages/shared/dist
+      - ./backups:/backups
     depends_on:
       - mongodb
     networks:
@@ -42,12 +42,7 @@ services:
     container_name: dart-frontend
     restart: unless-stopped
     ports:
-      - "127.0.0.1:5173:5173"
-    environment:
-      BACKEND_URL: http://dart-backend:3000
-    volumes:
-      - ./apps/frontend/src:/app/apps/frontend/src
-      - ./packages/shared/src:/app/packages/shared/src
+      - "127.0.0.1:5173:80"
     depends_on:
       - backend
     networks:

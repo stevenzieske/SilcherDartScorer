@@ -71,6 +71,11 @@ export class BackupService {
         }
     }
 
+    /** For the automatic backup: never catches a database that an import or wipe is halfway through. */
+    exportWhenIdle(): Promise<BackupPayload> {
+        return this.lock('data', () => this.exportAll())
+    }
+
     nukeAll(): Promise<void> {
         return this.lock('data', () => this.wipe())
     }

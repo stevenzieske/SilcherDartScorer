@@ -23,14 +23,14 @@ for port in "$DB_PORT" "$API_PORT" "$UI_PORT"; do
     fi
 done
 
-docker run -d --rm --name "$DB" -p "127.0.0.1:$DB_PORT:27017" mongo:latest >/dev/null
+docker run -d --rm --name "$DB" -p "127.0.0.1:$DB_PORT:27017" mongo:9.0.9 >/dev/null
 pnpm --filter @dart/shared build >/dev/null
 
 echo "== Tournaments through the API"
 (cd apps/backend && MONGO_URI="mongodb://127.0.0.1:$DB_PORT/dart_test" pnpm test:e2e --testTimeout=60000 --forceExit)
 
 echo "== A tournament through the screens (logs: $LOG)"
-(cd apps/backend && PORT=$API_PORT MONGO_URI="mongodb://127.0.0.1:$DB_PORT/dart_test_ui" ADMIN_PIN=1234 \
+(cd apps/backend && PORT=$API_PORT MONGO_URI="mongodb://127.0.0.1:$DB_PORT/dart_test_ui" ADMIN_PIN=1234 JUDGE_PIN=4321 \
     exec setsid pnpm start >"$LOG/backend.log" 2>&1) &
 pids+=($!)
 (cd apps/frontend && BACKEND_URL="http://127.0.0.1:$API_PORT" \

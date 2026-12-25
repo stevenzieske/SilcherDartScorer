@@ -6,6 +6,7 @@ import { MatchModel, MatchSchema } from '../matches/match.schema'
 import { MatchEventModel, MatchEventSchema } from '../match-events/match-event.schema'
 import { AuthModule } from '../auth/auth.module'
 import { BackupService } from './backup.service'
+import { AutoBackupService } from './auto-backup.service'
 import { BackupController } from './backup.controller'
 
 @Module({
@@ -18,7 +19,7 @@ import { BackupController } from './backup.controller'
         ]),
         AuthModule,
     ],
-    providers: [BackupService],
+    providers: [BackupService, AutoBackupService],
     controllers: [BackupController],
 })
 export class BackupModule { }

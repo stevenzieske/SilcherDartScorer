@@ -79,8 +79,10 @@ export interface ClientToServerEvents {
         matchId: string;
         judgeId: string;
         judgeName?: string;
+        pin?: string;
     }, ack?: (res: {
         ok: boolean;
+        reason?: 'pin' | 'locked';
     }) => void) => void;
     [EVENTS.JUDGE_RELEASE_MATCH]: (data: {
         matchId: string;

@@ -33,7 +33,11 @@ proxy.on('error', (_err, _req, res) => {
     }
 })
 
+// The backend limits PIN guessing per device. Set here, over anything the device sent
+const tagClient = req => { req.headers['x-client-ip'] = req.socket.remoteAddress }
+
 const server = http.createServer((req, res) => {
+    tagClient(req)
     if (req.url !== '/proxy-status') return proxy.web(req, res)
 
     // Answered here: only the host knows its network and who reaches it
@@ -49,6 +53,7 @@ server.on('connection', socket => {
 
 // Forward WebSocket upgrades (Socket.IO / Vite HMR)
 server.on('upgrade', (req, socket, head) => {
+    tagClient(req)
     socket.on('error', () => socket.destroy())
     proxy.ws(req, socket, head)
 })
