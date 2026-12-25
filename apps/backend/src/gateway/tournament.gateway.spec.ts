@@ -92,6 +92,26 @@ describe('TournamentGateway judge names', () => {
         gateway.handleJudgeClaim({ matchId: { $ne: 'x' } as never, judgeId: 'j', judgeName: 'Kim', pin: 'ok' }, client)
         expect(update).not.toHaveBeenCalled()
     })
+
+    it.each([
+        ['leaves the match screen', () => gateway.handleJudgeRelease({ matchId: 'm1' }, client)],
+        ['loses the connection', () => gateway.handleDisconnect(client)],
+    ])('removes the name when the judge %s', async (_, leave) => {
+        claim('Kim')
+        leave()
+        await new Promise(setImmediate)
+
+        expect(update).toHaveBeenLastCalledWith({ _id: 'm1', isQuickMatch: false, status: { $ne: 'completed' } }, { judgeName: '' })
+        expect(emit).toHaveBeenLastCalledWith(EVENTS.MATCH_JUDGE, { matchId: 'm1', judgeName: '' })
+    })
+
+    it('keeps the name when the same judge claims the match again', async () => {
+        claim('Kim')
+        claim('Kim')
+        await new Promise(setImmediate)
+
+        expect(update).not.toHaveBeenCalledWith(expect.anything(), { judgeName: '' })
+    })
 })
 
 describe('TournamentGateway without the judge PIN', () => {

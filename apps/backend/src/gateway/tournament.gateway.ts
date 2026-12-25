@@ -28,6 +28,9 @@ export class TournamentGateway implements OnGatewayInit, OnGatewayDisconnect {
         private readonly judgePin: JudgePinSetting,
     ) { }
 
+    /** One after the other, so leaving and coming back are stored in that order */
+    private nameWrites: Promise<void> = Promise.resolve()
+
     /** Quick matches score without a PIN; remembered, so their darts stay in order. */
     private readonly quickMatches = new Set<string>()
 
@@ -36,7 +39,9 @@ export class TournamentGateway implements OnGatewayInit, OnGatewayDisconnect {
     }
 
     handleDisconnect(client: Socket) {
-        if (this.releaseClaims(client.id)) this.broadcastClaims()
+        const released = this.releaseClaims(client.id)
+        released.forEach(matchId => this.setJudgeName(matchId, ''))
+        if (released.length) this.broadcastClaims()
     }
 
     @SubscribeMessage(EVENTS.SUBSCRIBE_TOURNAMENT)
@@ -81,18 +86,24 @@ export class TournamentGateway implements OnGatewayInit, OnGatewayDisconnect {
         if (holder && holder.judgeId !== data.judgeId) return { ok: false }
 
         // A socket holds one match; the same judge on a new socket takes the claim with them
-        this.releaseClaims(client.id)
+        for (const left of this.releaseClaims(client.id)) {
+            if (left !== data.matchId) this.setJudgeName(left, '')
+        }
         claims.set(data.matchId, { judgeId: data.judgeId, socketId: client.id })
         this.broadcastClaims()
-        void this.saveJudgeName(data.matchId, data.judgeName)
+        const name = typeof data.judgeName === 'string' ? data.judgeName.trim().slice(0, 30) : ''
+        if (name) this.setJudgeName(data.matchId, name)
         return { ok: true }
     }
 
-    /** Kept with the match, so spectators still see it after the judge has left. */
-    private async saveJudgeName(matchId: string, name: unknown) {
-        const judgeName = typeof name === 'string' ? name.trim().slice(0, 30) : ''
+    private setJudgeName(matchId: string, judgeName: string) {
+        this.nameWrites = this.nameWrites.then(() => this.saveJudgeName(matchId, judgeName))
+    }
+
+    /** Only running matches change: a finished one keeps who judged it */
+    private async saveJudgeName(matchId: string, judgeName: string) {
         // A matchId that is an object would reach the database as a query operator
-        if (!judgeName || typeof matchId !== 'string') return
+        if (typeof matchId !== 'string') return
         try {
             const match = await this.matchModel.findOneAndUpdate({ _id: matchId, isQuickMatch: false, status: { $ne: MatchStatus.Completed } }, { judgeName }).exec()
             if (!match) return
@@ -111,13 +122,14 @@ export class TournamentGateway implements OnGatewayInit, OnGatewayDisconnect {
     ) {
         if (claims.get(data.matchId)?.socketId !== client.id) return
         claims.delete(data.matchId)
+        this.setJudgeName(data.matchId, '')
         this.broadcastClaims()
     }
 
-    private releaseClaims(socketId: string): boolean {
-        let released = false
+    private releaseClaims(socketId: string): string[] {
+        const released: string[] = []
         for (const [matchId, claim] of claims) {
-            if (claim.socketId === socketId) released = claims.delete(matchId)
+            if (claim.socketId === socketId && claims.delete(matchId)) released.push(matchId)
         }
         return released
     }

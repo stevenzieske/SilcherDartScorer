@@ -31,7 +31,7 @@ Silcher Dart Scorer manages competitive darts tournaments end-to-end:
 
 - **League phase** — Round-robin scheduler, configurable matches per player, live standings
 - **Knockout phase** — Top 4 or 8 players advance; consolation bracket gives every player a second match
-- **Live judging** — Mobile-friendly dart input pad; only one judge per match at a time. Judges give their name, shown with each match
+- **Live judging** — Mobile-friendly dart input pad; only one judge per match at a time. Judges give their name, shown with the match while they are on it and after it is finished
 - **Spectator views** — Live scores, darts and average, checkout hints, knockout tree, winner celebration, 180 animation
 - **Stats** — Career averages, 180s, highest checkout, per-tournament history
 
@@ -696,7 +696,7 @@ The WebSocket gateway runs on the same port as the HTTP server (multiplexed by s
 | Event | Payload | Description |
 |-------|---------|-------------|
 | `dart:thrown` | `{matchId, darts: DartThrow[], playerId, remainingBefore}` | Broadcast current turn in progress to spectators |
-| `judge:claim` | `{matchId, judgeId}` | Claim exclusive judging rights; acknowledged with `{ok}`, `false` while another judge holds the match |
+| `judge:claim` | `{matchId, judgeId}` | Claim exclusive judging rights; acknowledged with `{ok}`, `false` while another judge holds the match. Leaving (`judge:release` or a lost connection) removes the judge's name from a running match |
 | `judge:release` | `{matchId}` | Release this socket's claim |
 
 ### State updates (Server → Client)
