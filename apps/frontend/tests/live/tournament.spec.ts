@@ -91,7 +91,7 @@ test('six players, from the new tournament to the winner', async ({ browser }) =
     await expect(spectator.getByText('Throwing')).toBeVisible()
     await expect(spectator.getByText('Judge: Kim')).toBeVisible()
     await score(judge)
-    await expect(spectator.getByTestId('celebration')).toBeVisible()
+    await expect(spectator.getByTestId('match-win')).toBeVisible()
 
     expect(await judgeAll(judge)).toBe(8) // 9 league matches, one already played
 
