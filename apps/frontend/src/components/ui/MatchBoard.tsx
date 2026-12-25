@@ -45,7 +45,7 @@ export function CheckoutBar({ hint, fallback }: {
     fallback?: string
 }) {
     return (
-        <div className={`px-4 py-2 border-b border-line flex items-center justify-center gap-2 min-h-[40px] shrink-0 ${hint ? 'bg-accent-soft' : ''}`}>
+        <div className={`px-4 py-2 border-b border-line flex items-center justify-center gap-2 h-10 shrink-0 ${hint ? 'bg-accent-soft' : ''}`}>
             {hint ? (
                 <>
                     <span className="font-semibold text-success">Checkout</span>

@@ -58,7 +58,8 @@ export default function LiveMatchCard({ match, state, inProgress, legWin, isNew,
                     })}
                 </div>
             </div>
-            {checkout && <CheckoutBar hint={checkout} />}
+            {/* always there, so the screen does not move when a suggestion appears */}
+            <CheckoutBar hint={checkout} />
             <div className="px-4 py-2.5 border-t border-line flex gap-2">
                 {[0, 1, 2].map(i => {
                     const dart = inProgress?.dartsThrown[i]

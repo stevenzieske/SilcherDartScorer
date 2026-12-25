@@ -465,3 +465,23 @@ test('a match that starts is animated in, one already running is not', async ({ 
     await expect(page.getByTestId('live-card-m2')).toHaveCSS('animation-name', 'card-in')
     await expect(page.getByTestId('live-card-m1')).toHaveCSS('animation-name', 'none')
 })
+
+for (const [screen, url, below] of [
+    ['overview', '/spectator/tournaments/t1', 'Knockout tree'],
+    ['match', '/spectator/tournaments/t1/matches/m1', 'Leg 1'],
+]) {
+    test(`a checkout suggestion does not move the ${screen} screen`, async ({ page }) => {
+        const socket = await mockSocket(page)
+        await mockTournament(page)
+        await page.goto(url)
+        await expect(page.getByText('441').first()).toBeVisible()
+        await expect.poll(() => socket.emitted).toContain('subscribe:match')
+        const mark = page.getByText(below, { exact: true }).last()
+        const before = await mark.boundingBox()
+
+        socket.push('match:state', { ...state, currentLeg: { ...state.currentLeg, remaining: [441, 40] } })
+
+        await expect(page.getByText('Checkout', { exact: true })).toBeVisible()
+        expect(await mark.boundingBox()).toEqual(before)
+    })
+}
