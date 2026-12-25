@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTournamentStore } from '../../stores/tournament.store'
 import http from '../../api/client'
 import type { Tournament } from '@dart/shared'
+import { serverMessage } from '../../api/serverMessage'
 import PageHeader from '../../components/ui/PageHeader'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import TournamentStatusBadge from '../../components/ui/TournamentStatusBadge'
@@ -63,8 +64,8 @@ export default function AdminDashboard() {
             setImportFile(null)
             setFeedback({ ok: true, msg: 'Imported. Reloading…' })
             setTimeout(() => window.location.reload(), 1200)
-        } catch {
-            setFeedback({ ok: false, msg: 'Import failed. Check the file and try again.' })
+        } catch (e) {
+            setFeedback({ ok: false, msg: serverMessage(e, 'Import failed. Check the file and try again.') })
             setImporting(false)
             setImportFile(null)
         }

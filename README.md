@@ -780,7 +780,7 @@ Seeding (4-player example, ranked 1st–4th by standings):
 
 Exports raw MongoDB documents (via `.lean()`) — all fields included as-is. Imports by wiping collections and reinserting raw JSON, converting string `_id` values to `ObjectId`. Schema validation is intentionally bypassed on import to preserve historical data that may predate schema changes.
 
-> **Warning:** import only checks `version` before it wipes the database. A truncated or edited file can leave sections empty, so export first.
+> Import checks the whole file first: all four sections must be there, every entry needs a valid `_id`, and the file must not be empty. If writing fails anyway, the previous data is restored. The old data is held in memory meanwhile, so do not stop the server during an import, and keep an export as your safety copy.
 
 Backups are forward-compatible: new fields added to schemas always have defaults (e.g. `matchesPerPlayer` defaults to `3` if absent from old backup data).
 

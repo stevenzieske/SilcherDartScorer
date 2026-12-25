@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Undo across a leg corrects the leg number, and a reopened match reappears in the judges' list.
 - Matches of a deleted tournament are listed as "Deleted tournament" instead of "Quick Match".
 - Unknown addresses lead to the start page.
+- Importing an incomplete, damaged or empty backup no longer deletes the data: the file is checked first, and the old data is restored if writing fails.
 - A re-sent turn is counted once: the server refuses a turn that does not follow the recorded ones (`409`, new `expectedTurn` field on the throw request).
 - A second judge can no longer take over a match that is being scored; their screen says so. A dropped old connection no longer releases the judge's new claim.
 - A turn that could not be sent keeps its darts and offers "Retry", without counting a turn twice if the server had already saved it.
