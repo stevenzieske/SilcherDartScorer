@@ -4,20 +4,11 @@ import http from '../../api/client'
 import { socket } from '../../socket/socket.client'
 import { usePlayers } from '../../hooks/usePlayers'
 import { EVENTS, buildCheckoutDisplay } from '@dart/shared'
-import type { Match, MatchState, DartInProgressData, TurnData } from '@dart/shared'
-import BackButton from '../../components/ui/BackButton'
-
-function calcAverage(playerId: string, turns: TurnData[]): string {
-    const mine = turns.filter(t => t.playerId === playerId)
-    const totalDarts = mine.reduce((s, t) => s + t.darts.length, 0)
-    const totalScore = mine.reduce((s, t) => s + t.turnScore, 0)
-    if (totalDarts === 0) return '—'
-    return ((totalScore / totalDarts) * 3).toFixed(1)
-}
-
-function dartCount(playerId: string, turns: TurnData[]): number {
-    return turns.filter(t => t.playerId === playerId).reduce((s, t) => s + t.darts.length, 0)
-}
+import type { Match, MatchState, DartInProgressData } from '@dart/shared'
+import PageHeader from '../../components/ui/PageHeader'
+import { CheckoutBar, DartSlots, ScorePanel } from '../../components/ui/MatchBoard'
+import Loading from '../../components/ui/Loading'
+import { useOnReconnect } from '../../socket/useOnReconnect'
 
 export default function SpectatorMatch() {
     const { id, matchId } = useParams<{ id: string; matchId: string }>()
@@ -72,13 +63,14 @@ export default function SpectatorMatch() {
         }
     }, [matchId])
 
-    if (!match) {
-        return (
-            <div className="h-[100dvh] bg-bg text-fg flex items-center justify-center">
-                <p className="text-muted">Loading…</p>
-            </div>
-        )
-    }
+    useOnReconnect(() => {
+        setInProgress(null)
+        socket.emit(EVENTS.SUBSCRIBE_MATCH, matchId!)
+        if (id) socket.emit(EVENTS.SUBSCRIBE_TOURNAMENT, id)
+        http.get<MatchState>(`/matches/${matchId}/state`).then(r => setMatchState(r.data)).catch(() => {})
+    })
+
+    if (!match) return <Loading />
 
     const leg = matchState?.currentLeg
     const currentPlayerIndex = leg?.currentPlayerIndex ?? 0
@@ -97,97 +89,37 @@ export default function SpectatorMatch() {
 
     return (
         <div className="h-[100dvh] overflow-hidden bg-bg text-fg flex flex-col">
-            {/* Header */}
-            <div className="bg-surface border-b border-line px-4 pb-4 shrink-0"
-                style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }}>
-                <div className="mb-4">
-                    <BackButton label="Tournament" />
-                </div>
-                <div className="flex justify-around items-center gap-2">
-                    {match.players.map((playerId, i) => {
-                        const active = i === currentPlayerIndex
-                        const score = getDisplayScore(i)
-                        const isBust = active && typeof score === 'number' && score < 0
-                        return (
-                            <div key={playerId} className={`flex-1 rounded-2xl p-3 text-center transition-all ${
-                                active ? 'bg-surface-2 ring-1 ring-line-strong' : 'opacity-30'
-                            }`}>
-                                <p className="text-sm text-muted mb-1 truncate">{getName(playerId)}</p>
-                                <p key={score} className={`text-5xl font-bold tabular-nums animate-pop ${isBust ? 'text-danger' : ''}`}>
-                                    {score}
-                                </p>
-                                <div className="flex justify-center gap-3 mt-1.5">
-                                    <p className="text-xs text-muted">{matchState?.legsWon[i] ?? 0}/{matchState?.rules.legsToWin ?? match?.ruleLegsToWin ?? '?'} legs</p>
-                                    <p className="text-xs text-muted">{dartCount(playerId, turns)} darts</p>
-                                    <p className="text-xs text-muted">avg {calcAverage(playerId, turns)}</p>
-                                </div>
-                            </div>
-                        )
-                    })}
-                </div>
-                {leg && (
-                    <p className="text-center text-xs text-muted mt-3">
-                        {matchState?.status === 'match_complete'
-                            ? `Leg ${leg.legNumber}`
-                            : `Leg ${leg.legNumber} · ${getName(match.players[currentPlayerIndex])}'s turn`}
-                    </p>
-                )}
+            <PageHeader back backLabel="Tournament" title={leg ? `Leg ${leg.legNumber}` : 'Match'} />
+
+            <div className="bg-surface border-b border-line p-3 shrink-0 flex gap-2">
+                {match.players.map((playerId, i) => (
+                    <ScorePanel key={playerId} playerId={playerId} turns={turns} name={getName(playerId)}
+                        score={getDisplayScore(i)} active={i === currentPlayerIndex}
+                        legs={`${matchState?.legsWon[i] ?? 0}/${matchState?.rules.legsToWin ?? match.ruleLegsToWin ?? '?'}`} />
+                ))}
             </div>
 
-            {/* Checkout hint */}
-            <div className={`px-4 py-2 border-b border-line flex items-center justify-center gap-2 min-h-[36px] shrink-0 ${
-                checkoutDisplay ? 'bg-accent-soft' : 'bg-bg'
-            }`}>
-                {checkoutDisplay ? (
-                    <>
-                        <span className="text-xs font-semibold uppercase tracking-wider text-success">Checkout</span>
-                        <div className="flex gap-1.5">
-                            {checkoutDisplay.map((d, i) => (
-                                <span key={i} className={`text-sm font-bold px-2 py-0.5 rounded-lg ${
-                                    d.done
-                                        ? 'text-success bg-accent-soft line-through'
-                                        : 'text-success bg-accent-soft'
-                                }`}>{d.notation}</span>
-                            ))}
-                        </div>
-                    </>
-                ) : (
-                    <span className="text-xs text-faint">—</span>
-                )}
-            </div>
+            <CheckoutBar hint={checkoutDisplay}
+                fallback={matchState?.status === 'match_complete' ? undefined : `${getName(match.players[currentPlayerIndex])}'s turn`} />
 
-            {/* Current 3 darts — only shown for live matches */}
-            {matchState?.status !== 'match_complete' && (
-                <div className="flex justify-center gap-3 px-4 py-3 bg-bg border-b border-line shrink-0">
-                    {[0, 1, 2].map(i => {
-                        const dart = inProgress?.dartsThrown[i]
-                        return (
-                            <div key={i} className={`flex-1 max-w-[80px] h-14 rounded-xl flex items-center justify-center text-sm font-bold border ${
-                                dart ? 'bg-surface-2 border-line-strong text-fg' : 'bg-surface border-line text-faint'
-                            }`}>
-                                {dart?.notation ?? '—'}
-                            </div>
-                        )
-                    })}
-                </div>
-            )}
+            {matchState?.status !== 'match_complete' && <DartSlots darts={thrownNotations} />}
 
             {/* Turn history */}
             <div className="flex-1 overflow-y-auto"
                 style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
                 {matchState?.winnerId && (
                     <div className="py-5 text-center border-b border-line animate-slide-up">
-                        <p className="text-xs text-muted uppercase tracking-wider mb-1">Winner</p>
+                        <p className="text-muted mb-1">Winner</p>
                         <p className="text-2xl font-bold">{getName(matchState.winnerId)}</p>
                         {matchState.status === 'match_complete' && (
-                            <p className="text-xs text-faint mt-2">Returning to overview…</p>
+                            <p className="text-xs text-muted mt-2">Returning to overview…</p>
                         )}
                     </div>
                 )}
 
                 {turns.length === 0 && previousLegs.length === 0 && !matchState?.winnerId && (
                     <div className="flex items-center justify-center py-10">
-                        <p className="text-faint text-sm">No throws yet</p>
+                        <p className="text-muted text-sm">No throws yet</p>
                     </div>
                 )}
 
@@ -198,7 +130,7 @@ export default function SpectatorMatch() {
                     return (
                         <div key={legData.legNumber}>
                             <div className="flex items-center gap-3 px-4 py-2 bg-surface/60">
-                                <span className="text-xs font-semibold uppercase tracking-wider text-muted">
+                                <span className="text-xs font-bold text-muted">
                                     Leg {legData.legNumber}
                                 </span>
                                 {isCurrentLeg && matchState?.status !== 'match_complete' && (
@@ -219,7 +151,7 @@ export default function SpectatorMatch() {
                                         <div className="flex gap-1 flex-1 flex-wrap">
                                             {turn.darts.map((d, j) => (
                                                 <span key={j} className={`text-xs px-1.5 py-0.5 rounded font-mono font-medium ${
-                                                    d.notation === 'MISS' ? 'bg-surface-2 text-faint' : 'bg-surface-2 text-fg'
+                                                    d.notation === 'MISS' ? 'bg-surface-2 text-muted' : 'bg-surface-2 text-fg'
                                                 }`}>{d.notation}</span>
                                             ))}
                                         </div>
@@ -227,11 +159,11 @@ export default function SpectatorMatch() {
                                             {turn.isBust ? (
                                                 <span className="text-xs text-danger font-semibold">Bust</span>
                                             ) : turn.isCheckout ? (
-                                                <span className="text-xs text-success font-semibold">CO</span>
+                                                <span className="text-xs text-success font-semibold">Checkout</span>
                                             ) : (
                                                 <span className="text-sm font-bold tabular-nums text-fg">{turn.turnScore}</span>
                                             )}
-                                            <span className="text-xs text-faint tabular-nums w-7 text-right">
+                                            <span className="text-xs text-muted tabular-nums w-7 text-right">
                                                 {!turn.isBust && turn.remainingAfter > 0 ? turn.remainingAfter : ''}
                                             </span>
                                         </div>

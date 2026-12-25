@@ -3,39 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import http from '../../api/client'
 import { socket } from '../../socket/socket.client'
 import type { Match } from '@dart/shared'
-import { MatchStatus, EVENTS } from '@dart/shared'
-import BackButton from '../../components/ui/BackButton'
+import { EVENTS } from '@dart/shared'
+import PageHeader from '../../components/ui/PageHeader'
+import { ConfirmDialog } from '../../components/ui/Dialog'
+import ThrowFirstDialog from '../../components/ui/ThrowFirstDialog'
+import { useOnReconnect } from '../../socket/useOnReconnect'
 import { usePlayers } from '../../hooks/usePlayers'
-
-function ConfirmModal({ title, message, confirmLabel, confirmClass, onConfirm, onCancel }: {
-    title: string
-    message: string
-    confirmLabel: string
-    confirmClass: string
-    onConfirm: () => void
-    onCancel: () => void
-}) {
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 animate-fade-in">
-            <div className="bg-surface border border-line-strong rounded-2xl p-6 w-full max-w-sm animate-scale-in">
-                <h2 className="text-lg font-bold mb-2">{title}</h2>
-                <p className="text-muted text-sm mb-6">{message}</p>
-                <div className="flex gap-3">
-                    <button
-                        onClick={onCancel}
-                        className="flex-1 bg-surface-2 hover:bg-hover text-fg font-semibold text-sm py-2.5 rounded-xl transition-colors">
-                        Cancel
-                    </button>
-                    <button
-                        onClick={onConfirm}
-                        className={`flex-1 font-semibold text-sm py-2.5 rounded-xl transition-colors ${confirmClass}`}>
-                        {confirmLabel}
-                    </button>
-                </div>
-            </div>
-        </div>
-    )
-}
 
 export default function MatchSelect() {
     const navigate = useNavigate()
@@ -55,6 +28,11 @@ export default function MatchSelect() {
         setPending(pendingRes.data)
         setActive(activeRes.data)
     }
+
+    useOnReconnect(() => {
+        socket.emit(EVENTS.SUBSCRIBE_JUDGES)
+        fetchMatches()
+    })
 
     useEffect(() => {
         fetchMatches()
@@ -103,114 +81,67 @@ export default function MatchSelect() {
     const hasPending = pending.length > 0
     const hasActive = active.length > 0
 
+    const names = (m: Match) => (
+        <span className="min-w-0">
+            <span className="block font-semibold">{matchLabel(m)}</span>
+            {m.board && <span className="block text-muted">Board {m.board}</span>}
+        </span>
+    )
+
     return (
         <div className="min-h-screen bg-bg text-fg">
-            <div className="max-w-lg mx-auto px-4 pb-6"
-                style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
-                <div className="mb-6"><BackButton to="/" label="Home" /></div>
-                <h1 className="text-2xl font-bold mb-6">Select Match</h1>
+            <PageHeader title="Select match" back="/" backLabel="Home" />
+            <main className="max-w-lg mx-auto p-4 flex flex-col gap-6">
+                {!hasPending && !hasActive && <p className="card p-8 text-center text-muted">No matches available right now</p>}
 
-                {!hasPending && !hasActive && (
-                    <div className="bg-surface border border-line rounded-2xl p-8 text-center">
-                        <p className="text-muted">No matches available right now</p>
-                    </div>
+                {hasPending && (
+                    <section className="flex flex-col gap-2">
+                        <h2 className="font-bold">Upcoming</h2>
+                        {pending.map(m => (
+                            <div key={m._id} className="card flex items-center justify-between gap-4">
+                                {names(m)}
+                                <button type="button" onClick={() => setConfirmStart(m)} disabled={busy === m._id}
+                                    className="btn btn-primary shrink-0">
+                                    {busy === m._id ? 'Starting…' : 'Start'}
+                                </button>
+                            </div>
+                        ))}
+                    </section>
                 )}
 
-                {/* Upcoming — judge can start */}
-                {hasPending && (
-                    <div className="mb-6">
-                        <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-3">Upcoming</p>
-                        <div className="flex flex-col gap-2">
-                            {pending.map(m => (
-                                <div key={m._id}
-                                    className="bg-surface border border-line rounded-2xl px-5 py-4 flex items-center justify-between gap-4">
-                                    <div>
-                                        <p className="font-semibold">{matchLabel(m)}</p>
-                                        {m.board && <p className="text-sm text-muted mt-0.5">Board {m.board}</p>}
-                                    </div>
-                                    <button
-                                        onClick={() => setConfirmStart(m)}
-                                        disabled={busy === m._id}
-                                        className="shrink-0 bg-accent hover:bg-accent-dark disabled:opacity-50 text-accent-fg font-semibold text-sm px-4 py-2 rounded-xl transition-colors">
-                                        {busy === m._id ? 'Starting…' : 'Start'}
+                {hasActive && (
+                    <section className="flex flex-col gap-2">
+                        <h2 className="font-bold">Live</h2>
+                        {active.map(m => {
+                            const claimed = !!claims[m._id]
+                            return (
+                                <div key={m._id} className="card flex items-center justify-between gap-3">
+                                    <button type="button" disabled={claimed} onClick={() => navigate(`/judge/matches/${m._id}`)}
+                                        className="flex-1 min-w-0 text-left cursor-pointer disabled:cursor-not-allowed disabled:opacity-50">
+                                        {names(m)}
+                                    </button>
+                                    <span className={`badge shrink-0 ${claimed ? '' : 'badge-success'}`}>{claimed ? 'In use' : 'Live'}</span>
+                                    <button type="button" onClick={() => setConfirmReset(m)} disabled={busy === m._id}
+                                        className="btn btn-danger btn-sm shrink-0">
+                                        Reset
                                     </button>
                                 </div>
-                            ))}
-                        </div>
-                    </div>
+                            )
+                        })}
+                    </section>
                 )}
-
-                {/* Active — judge can claim or reset */}
-                {hasActive && (
-                    <div>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-3">
-                            Live <span className="inline-block w-1.5 h-1.5 bg-success rounded-full ml-1 align-middle" />
-                        </p>
-                        <div className="flex flex-col gap-2">
-                            {active.map(m => {
-                                const claimed = !!claims[m._id]
-                                return (
-                                    <div key={m._id}
-                                        className="bg-surface border border-line rounded-2xl px-5 py-4 flex items-center justify-between gap-3">
-                                        <div
-                                            onClick={() => !claimed && navigate(`/judge/matches/${m._id}`)}
-                                            className={`flex-1 min-w-0 ${claimed ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}>
-                                            <p className="font-semibold">{matchLabel(m)}</p>
-                                            {m.board && <p className="text-sm text-muted mt-0.5">Board {m.board}</p>}
-                                        </div>
-                                        <div className="flex items-center gap-2 shrink-0">
-                                            {claimed && <span className="text-xs text-muted">In use</span>}
-                                            <span className="text-xs px-2.5 py-1 rounded-full font-medium bg-accent-soft text-success">
-                                                {m.status}
-                                            </span>
-                                            <button
-                                                onClick={() => setConfirmReset(m)}
-                                                disabled={busy === m._id}
-                                                className="text-xs px-2.5 py-1 rounded-xl font-medium bg-surface-2 hover:bg-danger-soft hover:text-danger text-muted transition-colors disabled:opacity-50">
-                                                Reset
-                                            </button>
-                                        </div>
-                                    </div>
-                                )
-                            })}
-                        </div>
-                    </div>
-                )}
-            </div>
+            </main>
 
             {confirmStart && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 animate-fade-in">
-                    <div className="bg-surface border border-line-strong rounded-2xl p-6 w-full max-w-sm animate-scale-in">
-                        <h2 className="text-lg font-bold mb-1">Who throws first?</h2>
-                        <p className="text-muted text-sm mb-5">{matchLabel(confirmStart)}</p>
-                        <div className="flex flex-col gap-3">
-                            {confirmStart.players.map((pid, i) => (
-                                <button
-                                    key={pid}
-                                    onClick={() => startMatch(confirmStart, i as 0 | 1)}
-                                    className="bg-surface-2 hover:bg-accent hover:text-accent-fg border border-line-strong hover:border-accent rounded-xl py-4 font-semibold transition-colors">
-                                    {getName(pid)}
-                                </button>
-                            ))}
-                            <button
-                                onClick={() => setConfirmStart(null)}
-                                className="text-faint hover:text-fg text-sm py-2 transition-colors">
-                                Cancel
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <ThrowFirstDialog players={confirmStart.players} getName={getName}
+                    onPick={i => startMatch(confirmStart, i)} onCancel={() => setConfirmStart(null)} />
             )}
 
             {confirmReset && (
-                <ConfirmModal
-                    title="Reset match?"
-                    message={`Reset ${matchLabel(confirmReset)}? All scores will be deleted and the match will return to upcoming.`}
-                    confirmLabel="Reset"
-                    confirmClass="bg-danger hover:bg-danger text-accent-fg"
-                    onConfirm={() => resetMatch(confirmReset)}
-                    onCancel={() => setConfirmReset(null)}
-                />
+                <ConfirmDialog title="Reset match?" confirmLabel="Reset"
+                    onConfirm={() => resetMatch(confirmReset)} onCancel={() => setConfirmReset(null)}>
+                    <p>All scores of {matchLabel(confirmReset)} will be deleted and the match returns to upcoming.</p>
+                </ConfirmDialog>
             )}
         </div>
     )

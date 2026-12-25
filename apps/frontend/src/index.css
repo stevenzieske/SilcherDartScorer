@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./tokens.css";
+@import "./components.css" layer(components);
 
 /* Tailwind colour names -> design tokens (bg-surface, text-muted, border-line, ...). */
 @theme inline {

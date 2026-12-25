@@ -1,5 +1,5 @@
 import { MatchState } from './types/match-engine.types';
-import { DartInProgressData, MatchEvent } from './types/match.types';
+import { DartInProgressData, DartThrow, MatchEvent } from './types/match.types';
 import { BracketRound, LeagueStanding } from './types/tournament.types';
 export declare const EVENTS: {
     readonly SUBSCRIBE_TOURNAMENT: "subscribe:tournament";
@@ -66,7 +66,9 @@ export interface ClientToServerEvents {
     [EVENTS.SUBSCRIBE_JUDGES]: () => void;
     [EVENTS.DART_THROWN]: (data: {
         matchId: string;
-        notation: string;
+        darts: DartThrow[];
+        playerId: string;
+        remainingBefore: number;
     }) => void;
     [EVENTS.JUDGE_CLAIM_MATCH]: (data: {
         matchId: string;

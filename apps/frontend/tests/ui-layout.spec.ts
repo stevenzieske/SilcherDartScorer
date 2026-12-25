@@ -90,7 +90,7 @@ test.describe('Landing page', () => {
         await expect(page.getByRole('button', { name: 'Spectator' })).toBeVisible()
         await expect(page.getByRole('button', { name: 'Judge' })).toBeVisible()
         await expect(page.getByRole('button', { name: 'Stats' })).toBeVisible()
-        await expect(page.getByRole('button', { name: 'Quick Match' })).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Quick match' })).toBeVisible()
     })
 
     test('shows version number', async ({ page }) => {
@@ -130,14 +130,14 @@ test.describe('Stats — player list', () => {
 test.describe('Stats — player detail', () => {
     test.beforeEach(async ({ page }) => {
         await mockApis(page)
-        await page.goto('/stats/p1')
+        await page.goto('/stats/players/p1')
         await page.waitForLoadState('networkidle')
     })
 
     test('renders stat cards', async ({ page }) => {
         await expect(page.getByText('3-dart avg')).toBeVisible()
         await expect(page.getByText('180s')).toBeVisible()
-        await expect(page.getByText('CO Rate')).toBeVisible()
+        await expect(page.getByText('Checkout rate')).toBeVisible()
         await expect(page.getByText('100+ turns')).toBeVisible()
         await expect(page.getByText('140+ turns')).toBeVisible()
     })
@@ -148,7 +148,7 @@ test.describe('Stats — player detail', () => {
     })
 
     test('renders quick match entry with Quick badge', async ({ page }) => {
-        await expect(page.getByText('Quick Match')).toBeVisible()
+        await expect(page.getByText('Quick Match', { exact: true })).toBeVisible()
         const badge = page.locator('span', { hasText: 'Quick' }).first()
         await expect(badge).toBeVisible()
     })
@@ -162,7 +162,7 @@ test.describe('Stats — player detail', () => {
 test.describe('Quick Match setup', () => {
     test.beforeEach(async ({ page }) => {
         await mockApis(page)
-        await page.goto('/quick-match')
+        await page.goto('/quick-match/new')
         await page.waitForLoadState('networkidle')
     })
 
