@@ -139,5 +139,11 @@ dialog.modal::backdrop { background: var(--overlay); }
 .one-eighty { position: fixed; inset: 0; z-index: 900; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; background: rgb(0 0 0 / 0.82); animation: one-eighty-fade 3s both; }
 .one-eighty::before { content: ''; position: absolute; width: min(70vw, 420px); aspect-ratio: 1; border-radius: 50%; border: 10px solid var(--warning); animation: one-eighty-ring 1s ease-out 0.3s 2 both; }
 .one-eighty-score { font-size: min(34vw, 240px); font-weight: 800; line-height: 1; color: #ffc53d; animation: one-eighty-slam 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) both, one-eighty-pulse 0.6s ease-in-out 0.6s 3; }
-.one-eighty-name { font-size: min(8vw, 48px); font-weight: 800; color: #fff; animation: one-eighty-slam 0.5s ease-out 0.4s both; }
+.one-eighty-name { line-height: 1.3; font-size: min(8vw, 48px); font-weight: 800; color: #fff; animation: one-eighty-slam 0.5s ease-out 0.4s both; }
 @media (prefers-reduced-motion: reduce) { .one-eighty::before { display: none; } .one-eighty-score, .one-eighty-name { animation: none; } }
+
+/* A won leg, over the whole screen; reuses the 180 motion in the accent colour */
+.one-eighty.leg-win::before { border-color: var(--accent); }
+.leg-win .one-eighty-score { line-height: 1.2; font-size: min(24vw, 160px); color: var(--accent); }
+.leg-win-score { line-height: 1.2; font-size: min(10vw, 64px); font-weight: 800; color: #fff; animation: one-eighty-slam 0.5s ease-out 0.7s both; }
+@media (prefers-reduced-motion: reduce) { .one-eighty.leg-win::before { display: none; } .leg-win-score { animation: none; } }

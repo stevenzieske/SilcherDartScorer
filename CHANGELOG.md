@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Judges enter their name once per device. The spectator screens and the admin match list show who judges each match.
 - A turn of 180 bursts across the spectator screen.
+- A won leg is announced there too, with the leg score.
 - Scoring tournament matches needs a judge PIN; wrong PINs are limited per device. `pnpm start` creates the PINs and refuses `1234`.
 - Automatic backups in `backups/`.
 - The admin can switch the judge PIN off.

@@ -10,7 +10,7 @@ const turn = (playerId: string, notation: string, score: number, remainingAfter:
     playerId, darts: [{ notation, score }], turnScore: score, remainingAfter, isBust: false, isCheckout: false,
 })
 const state = {
-    matchId: 'm1', status: 'active', rules, legsWon: [0, 0], setsWon: [0, 0], previousLegs: [],
+    matchId: 'm1', status: 'active', rules, players: ['p1', 'p2'], legsWon: [0, 0], setsWon: [0, 0], previousLegs: [],
     currentLeg: { legNumber: 1, currentPlayerIndex: 1, remaining: [441, 501], turns: [turn('p1', 'T20', 60, 441)] },
 }
 const tournament = {
@@ -304,6 +304,39 @@ for (const [screen, url] of [['overview', '/spectator/tournaments/t1'], ['match'
         await expect(page.getByTestId('one-eighty')).toHaveCount(0)
     })
 }
+
+for (const [screen, url] of [['overview', '/spectator/tournaments/t1'], ['match', '/spectator/tournaments/t1/matches/m1']]) {
+    test(`the ${screen} screen celebrates a won leg, once`, async ({ page }) => {
+        const socket = await mockSocket(page)
+        await mockTournament(page)
+        await page.goto(url)
+        await expect(page.getByText('441').first()).toBeVisible()
+        await expect.poll(() => socket.emitted).toContain('subscribe:match')
+        const next = { ...state, legsWon: [0, 1], previousLegs: [state.currentLeg], currentLeg: { ...state.currentLeg, legNumber: 2, turns: [] } }
+
+        socket.push('match:state', next)
+
+        await expect(page.getByTestId('leg-win')).toContainText('Bob')
+        await expect(page.getByTestId('leg-win')).toContainText('0 – 1')
+        await expect(page.getByTestId('leg-win')).toHaveCount(0, { timeout: 6000 })
+        socket.push('match:state', next)
+        await page.waitForTimeout(300)
+        await expect(page.getByTestId('leg-win')).toHaveCount(0)
+    })
+}
+
+test('the leg that wins the match leaves the screen to the winner', async ({ page }) => {
+    const socket = await mockSocket(page)
+    await mockTournament(page)
+    await page.goto('/spectator/tournaments/t1/matches/m1')
+    await expect.poll(() => socket.emitted).toContain('subscribe:match')
+    await expect(page.getByText('441').first()).toBeVisible()
+
+    socket.push('match:state', { ...state, status: 'match_complete', winnerId: 'p2', legsWon: [0, 1] })
+
+    await expect(page.getByTestId('celebration')).toBeVisible()
+    await expect(page.getByTestId('leg-win')).toHaveCount(0)
+})
 
 test('a finished match keeps its judge', async ({ page }) => {
     await mockSocket(page)

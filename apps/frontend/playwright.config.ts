@@ -22,6 +22,8 @@ export default defineConfig({
     ],
     webServer: {
         command: 'pnpm dev',
+        // The tests mock the API; a running app must not answer what a test forgot
+        env: { BACKEND_URL: 'http://127.0.0.1:1' },
         url: 'http://localhost:5173',
         reuseExistingServer: true,
         timeout: 30_000,

@@ -12,6 +12,7 @@ import TournamentStatusBadge from '../../components/ui/TournamentStatusBadge'
 import LiveMatchCard from '../../components/spectator/LiveMatchCard'
 import { CELEBRATION_MS } from '../../components/spectator/Celebration'
 import OneEighty from '../../components/spectator/OneEighty'
+import LegWin from '../../components/spectator/LegWin'
 import Bracket from '../../components/spectator/Bracket'
 import { networkUrl, useNetworkStatus } from '../../hooks/useNetworkStatus'
 
@@ -235,6 +236,7 @@ export default function TournamentView() {
 
     return (
         <div className="min-h-screen bg-bg text-fg flex flex-col">
+            <LegWin states={Object.values(matchStates)} getName={getName} />
             <OneEighty states={Object.values(matchStates)} getName={getName} />
             <PageHeader title={tournament?.name ?? 'Tournament'} back="/" backLabel="Home">
                 {tournament && <TournamentStatusBadge status={tournament.status} />}

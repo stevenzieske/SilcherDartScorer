@@ -10,6 +10,7 @@ import { CheckoutBar, DartSlots, ScorePanel } from '../../components/ui/MatchBoa
 import Loading from '../../components/ui/Loading'
 import Celebration, { CELEBRATION_MS } from '../../components/spectator/Celebration'
 import OneEighty from '../../components/spectator/OneEighty'
+import LegWin from '../../components/spectator/LegWin'
 import LegThrows from '../../components/spectator/LegThrows'
 import { useOnReconnect } from '../../socket/useOnReconnect'
 
@@ -111,6 +112,7 @@ export default function SpectatorMatch() {
 
     return (
         <div className="h-[100dvh] overflow-hidden bg-bg text-fg flex flex-col">
+            <LegWin states={matchState ? [matchState] : []} getName={getName} />
             <OneEighty states={matchState ? [matchState] : []} getName={getName} />
             <PageHeader back backLabel="Tournament" title={leg ? `Leg ${leg.legNumber}` : 'Match'} />
 
