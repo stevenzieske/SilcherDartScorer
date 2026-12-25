@@ -9,8 +9,8 @@ import PageHeader from '../../components/ui/PageHeader'
 import { CheckoutBar, DartSlots, ScorePanel } from '../../components/ui/MatchBoard'
 import Loading from '../../components/ui/Loading'
 import Celebration, { CELEBRATION_MS } from '../../components/spectator/Celebration'
-import OneEighty from '../../components/spectator/OneEighty'
-import LegWin from '../../components/spectator/LegWin'
+import Celebrations from '../../components/spectator/Celebrations'
+import { useShows } from '../../stores/show.store'
 import LegThrows from '../../components/spectator/LegThrows'
 import { useOnReconnect } from '../../socket/useOnReconnect'
 
@@ -25,11 +25,16 @@ export default function SpectatorMatch() {
     // Prevents a slow HTTP response from overwriting a fresher state already delivered via socket
     const socketStateReceived = useRef(false)
 
+    const showing = useShows(s => s.queue[0]?.id === `match-${matchId}`)
+
     useEffect(() => {
-        if (matchState?.status === 'match_complete' && id && !alreadyCompleteOnLoad.current) {
-            const t = setTimeout(() => navigate(`/spectator/tournaments/${id}`), CELEBRATION_MS)
-            return () => clearTimeout(t)
-        }
+        if (matchState?.status !== 'match_complete' || !id || alreadyCompleteOnLoad.current) return
+        const { play, drop } = useShows.getState()
+        play({
+            id: `match-${matchId}`, kind: 'match', playerId: matchState.winnerId ?? '', ms: CELEBRATION_MS,
+            done: () => navigate(`/spectator/tournaments/${id}`),
+        })
+        return () => drop(`match-${matchId}`)
     }, [matchState?.status, id])
 
     useEffect(() => {
@@ -112,8 +117,7 @@ export default function SpectatorMatch() {
 
     return (
         <div className="h-[100dvh] overflow-hidden bg-bg text-fg flex flex-col">
-            <LegWin states={matchState ? [matchState] : []} getName={getName} />
-            <OneEighty states={matchState ? [matchState] : []} getName={getName} />
+            <Celebrations states={matchState ? [matchState] : []} getName={getName} />
             <PageHeader back backLabel="Tournament" title={leg ? `Leg ${leg.legNumber}` : 'Match'} />
 
             {match.judgeName && <p className="bg-surface text-xs text-muted text-center pt-2 shrink-0">Judge: {match.judgeName}</p>}
@@ -135,7 +139,7 @@ export default function SpectatorMatch() {
             {/* Turn history */}
             <div className="flex-1 overflow-y-auto"
                 style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-                {matchState?.winnerId && (matchState.status === 'match_complete' && !alreadyCompleteOnLoad.current ? (
+                {matchState?.winnerId && (matchState.status === 'match_complete' && !alreadyCompleteOnLoad.current ? showing && (
                     <div className="border-b border-line">
                         <Celebration winner={getName(matchState.winnerId)} />
                         <p className="text-xs text-muted text-center pb-3">Returning to overview…</p>

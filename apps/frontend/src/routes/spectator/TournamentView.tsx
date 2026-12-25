@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { QRCode } from 'react-qr-code'
 import http from '../../api/client'
@@ -11,8 +11,8 @@ import { useOnReconnect } from '../../socket/useOnReconnect'
 import TournamentStatusBadge from '../../components/ui/TournamentStatusBadge'
 import LiveMatchCard from '../../components/spectator/LiveMatchCard'
 import { CELEBRATION_MS } from '../../components/spectator/Celebration'
-import OneEighty from '../../components/spectator/OneEighty'
-import LegWin from '../../components/spectator/LegWin'
+import Celebrations from '../../components/spectator/Celebrations'
+import { useShows } from '../../stores/show.store'
 import Bracket from '../../components/spectator/Bracket'
 import { networkUrl, useNetworkStatus } from '../../hooks/useNetworkStatus'
 
@@ -28,18 +28,30 @@ export default function TournamentView() {
     const [inProgressByMatch, setInProgressByMatch] = useState<Record<string, DartInProgressData>>({})
     const network = useNetworkStatus()
     const joinUrl = network?.seenRemote && network.lanIp ? networkUrl(network.lanIp, network.port) : null
-    const [celebratingMatches, setCelebratingMatches] = useState<Record<string, { winnerId: string; exiting: boolean }>>({})
-
-    const celebrationTimers = useRef<Record<string, number[]>>({})
+    // Finished matches that stay in the live list until their celebration is over
+    const [finished, setFinished] = useState<Record<string, MatchState>>({})
+    const show = useShows(s => s.queue[0])
+    const { play, drop } = useShows.getState()
 
     // An undo or a reset during the celebration must not be overwritten when it would have ended
     function endCelebration(matchId: string) {
-        celebrationTimers.current[matchId]?.forEach(clearTimeout)
-        delete celebrationTimers.current[matchId]
-        setCelebratingMatches(prev => { const n = { ...prev }; delete n[matchId]; return n })
+        drop(`match-${matchId}`)
+        setFinished(prev => { const n = { ...prev }; delete n[matchId]; return n })
     }
 
-    useEffect(() => () => { Object.values(celebrationTimers.current).flat().forEach(clearTimeout) }, [])
+    useEffect(() => {
+        for (const state of Object.values(finished)) play({
+            id: `match-${state.matchId}`, kind: 'match', playerId: state.winnerId ?? '', ms: CELEBRATION_MS,
+            done: () => {
+                endCelebration(state.matchId)
+                setAllMatches(prev => prev.map(m =>
+                    m._id === state.matchId
+                        ? { ...m, legsWon: state.legsWon, status: MatchStatus.Completed, winnerId: state.winnerId ?? m.winnerId ?? null }
+                        : m
+                ))
+            },
+        })
+    }, [finished])
 
     // Resolve tournament ID — from URL or find active
     useEffect(() => {
@@ -88,22 +100,7 @@ export default function TournamentView() {
             setInProgressByMatch(prev => { const n = { ...prev }; delete n[state.matchId]; return n })
             endCelebration(state.matchId)
             if (state.status === 'match_complete') {
-                setCelebratingMatches(prev => ({ ...prev, [state.matchId]: { winnerId: state.winnerId ?? '', exiting: false } }))
-                const fade = window.setTimeout(() => {
-                    setCelebratingMatches(prev => {
-                        if (!prev[state.matchId]) return prev
-                        return { ...prev, [state.matchId]: { ...prev[state.matchId], exiting: true } }
-                    })
-                }, CELEBRATION_MS - 500)
-                const finish = window.setTimeout(() => {
-                    endCelebration(state.matchId)
-                    setAllMatches(prev => prev.map(m =>
-                        m._id === state.matchId
-                            ? { ...m, legsWon: state.legsWon, status: MatchStatus.Completed, winnerId: state.winnerId ?? m.winnerId ?? null }
-                            : m
-                    ))
-                }, CELEBRATION_MS)
-                celebrationTimers.current[state.matchId] = [fade, finish]
+                setFinished(prev => ({ ...prev, [state.matchId]: state }))
             } else {
                 setAllMatches(prev => prev.map(m =>
                     m._id === state.matchId
@@ -230,14 +227,13 @@ export default function TournamentView() {
 
     const liveCard = (m: Match) => (
         <LiveMatchCard key={m._id} match={m} state={matchStates[m._id]} inProgress={inProgressByMatch[m._id]}
-            celebrating={celebratingMatches[m._id]} label={isKnockout(m) ? matchRoundLabel(m) : undefined}
+            winner={show?.id === `match-${m._id}` ? show.playerId : undefined} label={isKnockout(m) ? matchRoundLabel(m) : undefined}
             getName={getName} onOpen={() => openMatch(m._id)} />
     )
 
     return (
         <div className="min-h-screen bg-bg text-fg flex flex-col">
-            <LegWin states={Object.values(matchStates)} getName={getName} />
-            <OneEighty states={Object.values(matchStates)} getName={getName} />
+            <Celebrations states={Object.values(matchStates)} getName={getName} />
             <PageHeader title={tournament?.name ?? 'Tournament'} back="/" backLabel="Home">
                 {tournament && <TournamentStatusBadge status={tournament.status} />}
             </PageHeader>

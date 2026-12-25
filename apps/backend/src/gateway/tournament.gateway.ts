@@ -126,6 +126,16 @@ export class TournamentGateway implements OnGatewayInit, OnGatewayDisconnect {
         this.broadcastClaims()
     }
 
+    /** The admin threw the judge out: the match is free, and their screen leaves it */
+    @OnEvent('match.judge.removed')
+    handleJudgeRemoved({ matchId }: { matchId: string }) {
+        const claim = claims.get(matchId)
+        claims.delete(matchId)
+        this.setJudgeName(matchId, '')
+        if (claim) this.server.to(claim.socketId).emit(EVENTS.JUDGE_REMOVED, { matchId })
+        this.broadcastClaims()
+    }
+
     private releaseClaims(socketId: string): string[] {
         const released: string[] = []
         for (const [matchId, claim] of claims) {

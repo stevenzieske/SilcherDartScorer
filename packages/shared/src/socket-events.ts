@@ -11,6 +11,7 @@ export const EVENTS = {
   DART_THROWN:           'dart:thrown',
   JUDGE_CLAIM_MATCH:     'judge:claim',
   JUDGE_RELEASE_MATCH:   'judge:release',
+  JUDGE_REMOVED:         'judge:removed',
 
   // Server → Client — match
   MATCH_STATE:           'match:state',
@@ -44,6 +45,7 @@ export interface ServerToClientEvents {
   [EVENTS.DART_IN_PROGRESS]:      (data: DartInProgressData) => void
   [EVENTS.MATCH_JUDGE]:           (data: { matchId: string; judgeName: string }) => void
   [EVENTS.JUDGE_CLAIMS_UPDATED]:  (claims: Record<string, string>) => void
+  [EVENTS.JUDGE_REMOVED]:         (data: { matchId: string }) => void
   [EVENTS.LEAGUE_STANDINGS]:      (standings: LeagueStanding[]) => void
   [EVENTS.LEAGUE_ROUND_COMPLETE]: (data: { roundNumber: number; standings: LeagueStanding[] }) => void
   [EVENTS.PHASE_CHANGED]:         (data: { phase: 'knockout'; knockoutRounds: BracketRound[] }) => void

@@ -147,3 +147,7 @@ dialog.modal::backdrop { background: var(--overlay); }
 .leg-win .one-eighty-score { line-height: 1.2; font-size: min(24vw, 160px); color: var(--accent); }
 .leg-win-score { line-height: 1.2; font-size: min(10vw, 64px); font-weight: 800; color: #fff; animation: one-eighty-slam 0.5s ease-out 0.7s both; }
 @media (prefers-reduced-motion: reduce) { .one-eighty.leg-win::before { display: none; } .leg-win-score { animation: none; } }
+
+/* The winner card leaves just before it is moved to the finished matches */
+.celebrating { animation: celebrating-out 0.5s ease-in 4.5s forwards; }
+@keyframes celebrating-out { to { opacity: 0; transform: scale(0.95); } }

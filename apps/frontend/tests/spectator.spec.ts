@@ -379,3 +379,38 @@ test('the match screen reloads the judge after a dropped connection', async ({ p
 
     await expect(page.getByText('Judge: Robin')).toBeVisible()
 })
+
+test('celebrations play one after another: 180, then the leg', async ({ page }) => {
+    const socket = await mockSocket(page)
+    await mockTournament(page)
+    await page.goto('/spectator/tournaments/t1')
+    await expect(page.getByText('441').first()).toBeVisible()
+    await expect.poll(() => socket.emitted).toContain('subscribe:match')
+
+    const won = { ...state.currentLeg, turns: [...state.currentLeg.turns, turn('p2', 'T20', 180, 0)] }
+    socket.push('match:state', { ...state, legsWon: [0, 1], previousLegs: [won],
+        currentLeg: { legNumber: 2, currentPlayerIndex: 0, remaining: [501, 501], turns: [] } })
+
+    await expect(page.getByTestId('one-eighty')).toBeVisible()
+    await expect(page.getByTestId('leg-win')).toHaveCount(0)
+    await expect(page.getByTestId('leg-win')).toBeVisible({ timeout: 5000 })
+    await expect(page.getByTestId('one-eighty')).toHaveCount(0)
+})
+
+for (const [screen, url] of [['overview', '/spectator/tournaments/t1'], ['match', '/spectator/tournaments/t1/matches/m1']]) {
+    test(`the ${screen} screen celebrates the match only after the 180`, async ({ page }) => {
+        const socket = await mockSocket(page)
+        await mockTournament(page)
+        await page.goto(url)
+        await expect(page.getByText('441').first()).toBeVisible()
+        await expect.poll(() => socket.emitted).toContain('subscribe:match')
+
+        const last = { ...state.currentLeg, turns: [...state.currentLeg.turns, turn('p2', 'T20', 180, 0)] }
+        socket.push('match:state', { ...state, currentLeg: last, status: 'match_complete', winnerId: 'p2', legsWon: [0, 2] })
+
+        await expect(page.getByTestId('one-eighty')).toBeVisible()
+        await expect(page.getByTestId('celebration')).toHaveCount(0)
+        await expect(page.getByTestId('celebration')).toBeVisible({ timeout: 5000 })
+        await expect(page.getByTestId('one-eighty')).toHaveCount(0)
+    })
+}

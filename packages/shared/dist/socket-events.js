@@ -10,6 +10,7 @@ exports.EVENTS = {
     DART_THROWN: 'dart:thrown',
     JUDGE_CLAIM_MATCH: 'judge:claim',
     JUDGE_RELEASE_MATCH: 'judge:release',
+    JUDGE_REMOVED: 'judge:removed',
     // Server → Client — match
     MATCH_STATE: 'match:state',
     MATCH_EVENT: 'match:event',

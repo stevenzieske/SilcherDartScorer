@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A turn of 180 bursts across the spectator screen.
 - A won leg is announced there too, with the leg score.
 - A judge's name leaves a running match when they leave it.
+- The admin can remove a match's judge.
+- Celebrations on the spectator screens play one after another.
 - Scoring tournament matches needs a judge PIN; wrong PINs are limited per device. `pnpm start` creates the PINs and refuses `1234`.
 - Automatic backups in `backups/`.
 - The admin can switch the judge PIN off.

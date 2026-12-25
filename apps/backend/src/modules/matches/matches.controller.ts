@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { EventEmitter2 } from "@nestjs/event-emitter";
 import { MatchesService } from "./matches.service";
 import { AdminGuard } from "../auth/admin.guard";
 import { ScoreGuard } from "./score.guard";
@@ -8,7 +9,10 @@ import type { CreateQuickMatchDto, MatchRulesDto, StartMatchDto, SubmitThrowDto 
 
 @Controller('matches')
 export class MatchesController {
-    constructor(private readonly matchesService: MatchesService) { }
+    constructor(
+        private readonly matchesService: MatchesService,
+        private readonly events: EventEmitter2,
+    ) { }
 
     @Get()
     findAll(
@@ -80,6 +84,13 @@ export class MatchesController {
     @UseGuards(ScoreGuard)
     reset(@Param('id') id: string) {
         return this.matchesService.reset(id)
+    }
+
+    @Delete(':id/judge')
+    @UseGuards(AdminGuard)
+    removeJudge(@Param('id') id: string) {
+        this.events.emit('match.judge.removed', { matchId: id })
+        return { ok: true }
     }
 
     @Patch(':id/pause')

@@ -365,3 +365,34 @@ test('the admin switches the judge PIN off', async ({ page }) => {
     await expect(page.getByText('anyone on your network can')).toBeVisible()
     expect(required).toBe(false)
 })
+
+test('a judge removed by the admin lands on the start screen', async ({ page }) => {
+    const socket = await mockSocket(page)
+    await mockMatch(page)
+    await page.goto('/judge/matches/m1')
+    await expect.poll(() => socket.claims.length).toBe(1)
+
+    socket.push('judge:removed', { matchId: 'm1' })
+
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page.getByRole('status')).toContainText('removed you')
+})
+
+test('the admin removes the judge of a match', async ({ page }) => {
+    await mockSocket(page)
+    let judgeName: string | null = 'Kim'
+    await page.route(api('/players'), r => r.fulfill({ json: players }))
+    await page.route(api('/tournaments/t1'), r => r.fulfill({ json: {
+        _id: 't1', name: 'Cup', status: 'active', phase: 'league', players: ['p1', 'p2'], standings: [], knockoutRounds: [],
+        leagueRounds: [{ roundNumber: 1, matches: [{ matchId: 'm1', matchOrder: 1 }] }], rules: { knockoutSize: 4 },
+    } }))
+    await page.route(url => url.pathname === '/api/matches', r => r.fulfill({ json: [{ ...match, judgeName, leagueRound: 1 }] }))
+    await page.route(api('/matches/m1/judge'), r => { judgeName = null; return r.fulfill({ json: {} }) })
+    await page.goto('/admin/tournaments/t1')
+
+    await page.getByRole('button', { name: 'Remove judge' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click()
+
+    await expect(page.getByText('Judge: Kim')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Remove judge' })).toHaveCount(0)
+})

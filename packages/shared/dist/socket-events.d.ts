@@ -9,6 +9,7 @@ export declare const EVENTS: {
     readonly DART_THROWN: "dart:thrown";
     readonly JUDGE_CLAIM_MATCH: "judge:claim";
     readonly JUDGE_RELEASE_MATCH: "judge:release";
+    readonly JUDGE_REMOVED: "judge:removed";
     readonly MATCH_STATE: "match:state";
     readonly MATCH_EVENT: "match:event";
     readonly MATCH_STARTED: "match:started";
@@ -49,6 +50,9 @@ export interface ServerToClientEvents {
         judgeName: string;
     }) => void;
     [EVENTS.JUDGE_CLAIMS_UPDATED]: (claims: Record<string, string>) => void;
+    [EVENTS.JUDGE_REMOVED]: (data: {
+        matchId: string;
+    }) => void;
     [EVENTS.LEAGUE_STANDINGS]: (standings: LeagueStanding[]) => void;
     [EVENTS.LEAGUE_ROUND_COMPLETE]: (data: {
         roundNumber: number;

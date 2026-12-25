@@ -280,6 +280,13 @@ describe('matchmaking and operation', () => {
     await http().post(`/matches/${match._id}/reset`).expect(401);
   });
 
+  it('lets only the admin remove a judge', async () => {
+    const { id } = await createTournament(4);
+    const [match] = await matches(id);
+    await http().delete(`/matches/${match._id}/judge`).set(judge).expect(401);
+    await http().delete(`/matches/${match._id}/judge`).set(admin).expect(200);
+  });
+
   it('gives running matches their own board and frees it again', async () => {
     const { id } = await createTournament(6);
     const all = await matches(id) as (Match & { board: number | null })[];

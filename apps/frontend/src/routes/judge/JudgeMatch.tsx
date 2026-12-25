@@ -66,6 +66,14 @@ export default function JudgeMatch() {
         http.get<Match>(`/matches/${id}`).then(r => setMatch(r.data))
     }, [id])
 
+    useEffect(() => {
+        const removed = (data: { matchId: string }) => {
+            if (data.matchId === id) navigate('/', { replace: true, state: { removed: true } })
+        }
+        socket.on(EVENTS.JUDGE_REMOVED, removed)
+        return () => { socket.off(EVENTS.JUDGE_REMOVED, removed) }
+    }, [id])
+
     // Only claim/release for non-quick matches
     useEffect(() => {
         if (!match) return

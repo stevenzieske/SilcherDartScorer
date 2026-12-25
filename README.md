@@ -291,6 +291,7 @@ stateDiagram-v2
 **3. Play league matches**
 - Admin starts each match (choosing who throws first). A match cannot start while one of its players is still in another one
 - Judges enter throws via the judge pad
+- The admin can remove a match's judge (**Remove judge**); their device returns to the start screen and the match is free
 - Standings update live after each completed match
 - Sorted by: points → leg difference → legs won → direct matches (only if all tied players have met) → 3-dart average
 
@@ -628,6 +629,7 @@ All routes are prefixed with `/api` by the Vite server, which forwards them to t
 | `POST` | `/matches/:id/throw` | — | `{judgeId, darts[], expectedTurn, ...rules}` | Submit a turn; `409` if a turn is already recorded in its place |
 | `POST` | `/matches/:id/undo` | — | `{...rules}` | Undo last throw |
 | `POST` | `/matches/:id/reset` | — | — | Delete all turns; the match is pending again |
+| `DELETE` | `/matches/:id/judge` | Admin | — | Remove the judge of a match |
 | `PATCH` | `/matches/:id/pause` | Admin | — | Pause match |
 | `PATCH` | `/matches/:id/resume` | Admin | — | Resume match |
 

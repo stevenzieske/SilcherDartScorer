@@ -105,6 +105,20 @@ describe('TournamentGateway judge names', () => {
         expect(emit).toHaveBeenLastCalledWith(EVENTS.MATCH_JUDGE, { matchId: 'm1', judgeName: '' })
     })
 
+    it('removes a judge the admin throws out and frees the match', async () => {
+        const to = jest.fn().mockReturnValue({ emit })
+        gateway.server = { to } as unknown as Server
+        claim('Kim')
+
+        gateway.handleJudgeRemoved({ matchId: 'm1' })
+        await new Promise(setImmediate)
+
+        expect(to).toHaveBeenCalledWith('n')
+        expect(emit).toHaveBeenCalledWith(EVENTS.JUDGE_REMOVED, { matchId: 'm1' })
+        expect(update).toHaveBeenLastCalledWith(expect.anything(), { judgeName: '' })
+        expect(gateway.handleJudgeClaim({ matchId: 'm1', judgeId: 'other', pin: 'ok' }, client)).toEqual({ ok: true })
+    })
+
     it('keeps the name when the same judge claims the match again', async () => {
         claim('Kim')
         claim('Kim')
