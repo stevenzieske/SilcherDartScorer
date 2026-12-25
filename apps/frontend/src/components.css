@@ -111,3 +111,44 @@ dialog.modal::backdrop { background: var(--overlay); }
   .btn, .input, .segment { min-height: 44px; }
   .btn-icon { width: 44px; height: 44px; }
 }
+
+/* Scoreboard: whose turn it is */
+.turn-panel { border: 2px solid transparent; border-radius: var(--radius); text-align: center; color: var(--text-muted); }
+.turn-panel[aria-current] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+
+/* Knockout tree: one box per match, one row per player */
+.match-box { display: flex; flex-direction: column; width: 100%; overflow: hidden; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.match-box[data-live] { border-color: var(--accent); }
+.match-side { display: flex; justify-content: space-between; gap: var(--space-3); padding: 6px var(--space-3); }
+.match-side + .match-side { border-top: 1px solid var(--border); }
+.match-side[data-won] { font-weight: 700; background: var(--accent-soft); }
+
+/* Confetti for a won leg, in its match card */
+@keyframes confetti-fall { from { transform: translateY(0) rotate(0); opacity: 1; } to { transform: translateY(260px) rotate(540deg); opacity: 0; } }
+@keyframes winner-in { 0% { opacity: 0; transform: scale(0.4); } 70% { opacity: 1; transform: scale(1.12); } 100% { opacity: 1; transform: scale(1); } }
+.confetti { position: absolute; top: -12px; width: 7px; height: 12px; border-radius: 2px; opacity: 0; animation: confetti-fall 2s ease-in 2 forwards; }
+.winner-name { animation: winner-in 0.6s ease-out 0.15s both; }
+.winner-star { font-size: 40px; line-height: 1; animation: winner-in 0.5s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } .winner-name, .winner-star { animation: none; } }
+
+/* A turn of 180, over the whole screen */
+@keyframes one-eighty-fade { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes one-eighty-slam { from { opacity: 0; transform: scale(3) rotate(-20deg); } to { opacity: 1; transform: none; } }
+@keyframes one-eighty-pulse { 50% { transform: scale(1.08); } }
+@keyframes one-eighty-ring { from { opacity: 1; transform: scale(0.2); } to { opacity: 0; transform: scale(2.4); } }
+.one-eighty { position: fixed; inset: 0; z-index: 900; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; background: rgb(0 0 0 / 0.82); animation: one-eighty-fade 3s both; }
+.one-eighty::before { content: ''; position: absolute; width: min(70vw, 420px); aspect-ratio: 1; border-radius: 50%; border: 10px solid var(--warning); animation: one-eighty-ring 1s ease-out 0.3s 2 both; }
+.one-eighty-score { font-size: min(34vw, 240px); font-weight: 800; line-height: 1; color: #ffc53d; animation: one-eighty-slam 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) both, one-eighty-pulse 0.6s ease-in-out 0.6s 3; }
+.one-eighty-name { line-height: 1.3; font-size: min(8vw, 48px); font-weight: 800; color: #fff; animation: one-eighty-slam 0.5s ease-out 0.4s both; }
+@media (prefers-reduced-motion: reduce) { .one-eighty::before { display: none; } .one-eighty-score, .one-eighty-name { animation: none; } }
+
+/* A won match, over the whole screen: the 180 burst in gold, held for 5s */
+.one-eighty.match-win { animation-duration: 5s; }
+.match-win .one-eighty-score { line-height: 1.2; font-size: min(20vw, 160px); }
+.match-win-label { line-height: 1.2; font-size: min(6vw, 32px); font-weight: 800; color: #ffc53d; animation: one-eighty-slam 0.5s ease-out 0.7s both; }
+@media (prefers-reduced-motion: reduce) { .match-win-label { animation: none; } }
+
+/* A match that has just started */
+.card-in { animation: card-in 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes card-in { 0% { opacity: 0; transform: scale(0.7) translateY(24px); box-shadow: 0 0 0 0 var(--accent); } 60% { opacity: 1; transform: none; box-shadow: 0 0 0 6px var(--accent); } 100% { opacity: 1; transform: none; box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .card-in { animation: none; } }

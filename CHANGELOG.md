@@ -9,6 +9,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Judges enter their name once per device. The spectator screens and the admin match list show who judges each match.
+- A turn of 180 bursts across the spectator screen.
+- A won leg is celebrated in its match card, a won match over the whole screen.
+- The card of a newly started match is animated in.
+- A judge's name leaves a running match when they leave it.
+- The admin can remove a match's judge.
+- Celebrations on the spectator screens play one after another.
+- Scoring tournament matches needs a judge PIN; wrong PINs are limited per device. `pnpm start` creates the PINs and refuses `1234`.
+- Automatic backups in `backups/`.
+- The admin can switch the judge PIN off.
+- `pnpm start` runs a built app; MongoDB is pinned to 9.0.9.
+- Matches are assigned to boards. Ties in the standings are decided by the direct matches, then the average.
+- The network access hint shows the firewall commands to open the port and to close it again.
+- `darts.local` also answers the IPv6 and HTTPS lookups of iPhones, and replies to the asking device directly.
+- **Spectator screen**: a knockout tree with results, a winner celebration, darts and average on live cards, and a clear marker for whose turn it is. The throws of a match are shown in one column per player.
+- **Network access** in the admin area: whether other devices can open the app, and what to try if not. The QR code is shown only once another device in the network has reached the app, and links to the IP address and port.
+
+### Tournament operation
+- A match cannot be started, or reopened by an undo, while one of its players is in another one.
+- Players in an unfinished tournament cannot be deleted, and league results are locked once the knockout is seeded.
+- The spectator screens follow an undo or reset that happens right after a match ends.
+- `pnpm test:tournament` plays whole tournaments against a throwaway database.
+
+### Security
+- MongoDB and the backend are reachable from the host only. Before, anyone on the network could read and delete all data without the admin PIN.
+
 ### Changed
 - **Design system** — the UI now uses the T-Rext design system: design tokens (`src/tokens.css`), Plus Jakarta Sans, brand green accent, light and dark themes. Tailwind colors map to the tokens; the old light-mode override rules are gone. New "S" favicon.
 - **T-Rext components and layout** — buttons, fields, dialogs, tables, badges and switches come from the design system; every screen has the same top bar with back and theme switch. Lucide icons replace symbols and emoji. Larger tap targets on touch screens.

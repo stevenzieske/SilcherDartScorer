@@ -6,7 +6,6 @@ import { MatchStatus, TournamentPhase, TournamentStatus } from '@dart/shared'
 import type { BracketRound, CreateTournamentDto, LeagueStanding } from '@dart/shared'
 import { TournamentModel, TournamentDocument } from './tournament.schema'
 import { MatchesService } from '../matches/matches.service'
-import { createLock } from '../../common/lock'
 import { generateLeagueSchedule } from '../../core/scheduler/league-scheduler'
 import { generateKnockoutBracket } from '../../core/scheduler/knockout-generator'
 
@@ -18,8 +17,6 @@ export class TournamentsService {
         private readonly matchesService: MatchesService,
         private readonly eventEmitter: EventEmitter2,
     ) {}
-
-    private readonly lock = createLock()
 
     findAll(): Promise<TournamentDocument[]> {
         return this.tournamentModel.find().sort({ createdAt: -1 }).exec()
@@ -41,11 +38,11 @@ export class TournamentsService {
 
     // Locked so a double click does not create every match twice
     start(id: string): Promise<TournamentDocument> {
-        return this.lock(id, () => this.applyStart(id))
+        return this.matchesService.withTournamentLock(id, () => this.applyStart(id))
     }
 
     advanceToKnockout(id: string, knockoutLegsToWin?: number): Promise<TournamentDocument> {
-        return this.lock(id, () => this.applyAdvance(id, knockoutLegsToWin))
+        return this.matchesService.withTournamentLock(id, () => this.applyAdvance(id, knockoutLegsToWin))
     }
 
     private async applyStart(id: string): Promise<TournamentDocument> {

@@ -5,6 +5,7 @@ import { TournamentModel, TournamentSchema } from "../tournaments/tournament.sch
 import { AuthModule } from "../auth/auth.module";
 import { MatchesService } from "./matches.service";
 import { MatchesController } from "./matches.controller";
+import { ScoreGuard } from "./score.guard";
 import { MatchEventsModule } from "../match-events/match-events.module";
 
 @Module({
@@ -16,7 +17,7 @@ import { MatchEventsModule } from "../match-events/match-events.module";
         AuthModule,
         MatchEventsModule,
     ],
-    providers: [MatchesService],
+    providers: [MatchesService, ScoreGuard],
     controllers: [MatchesController],
     exports: [MatchesService],
 })

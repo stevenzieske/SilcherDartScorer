@@ -1,17 +1,14 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
 import { Request } from 'express'
+import { requestRole } from './bearer'
+import { PinService } from './pin.service'
 
 @Injectable()
 export class AdminGuard implements CanActivate {
-    constructor(private readonly config: ConfigService) { }
+    constructor(private readonly pins: PinService) { }
 
     canActivate(context: ExecutionContext): boolean {
-        const request = context.switchToHttp().getRequest<Request>()
-        const header = request.headers['authorization'] ?? ''
-        const pin = header.startsWith('Bearer ') ? header.slice(7) : ''
-
-        if (!pin || pin !== this.config.get<string>('adminPin')) {
+        if (requestRole(this.pins, context.switchToHttp().getRequest<Request>()) !== 'admin') {
             throw new UnauthorizedException()
         }
 

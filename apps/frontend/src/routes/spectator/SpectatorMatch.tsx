@@ -8,6 +8,10 @@ import type { Match, MatchState, DartInProgressData } from '@dart/shared'
 import PageHeader from '../../components/ui/PageHeader'
 import { CheckoutBar, DartSlots, ScorePanel } from '../../components/ui/MatchBoard'
 import Loading from '../../components/ui/Loading'
+import Celebration from '../../components/spectator/Celebration'
+import Celebrations, { MATCH_WIN_MS } from '../../components/spectator/Celebrations'
+import { useShows } from '../../stores/show.store'
+import LegThrows from '../../components/spectator/LegThrows'
 import { useOnReconnect } from '../../socket/useOnReconnect'
 
 export default function SpectatorMatch() {
@@ -21,11 +25,16 @@ export default function SpectatorMatch() {
     // Prevents a slow HTTP response from overwriting a fresher state already delivered via socket
     const socketStateReceived = useRef(false)
 
+    const legWin = useShows(s => s.queue[0]?.kind === 'leg' && s.queue[0].matchId === matchId ? s.queue[0] : undefined)
+
     useEffect(() => {
-        if (matchState?.status === 'match_complete' && id && !alreadyCompleteOnLoad.current) {
-            const t = setTimeout(() => navigate(`/spectator/tournaments/${id}`), 3000)
-            return () => clearTimeout(t)
-        }
+        if (matchState?.status !== 'match_complete' || !id || alreadyCompleteOnLoad.current) return
+        const { play, drop } = useShows.getState()
+        play({
+            id: `match-${matchId}`, kind: 'match', matchId: matchId!, playerId: matchState.winnerId ?? '', ms: MATCH_WIN_MS,
+            done: () => navigate(`/spectator/tournaments/${id}`),
+        })
+        return () => drop(`match-${matchId}`)
     }, [matchState?.status, id])
 
     useEffect(() => {
@@ -56,10 +65,25 @@ export default function SpectatorMatch() {
         }
         const handleInProgress = (data: DartInProgressData) => { if (data.matchId === matchId) setInProgress(data) }
 
+        const handleReset = (data: { matchId: string }) => {
+            if (data.matchId !== matchId) return
+            setInProgress(null)
+            setMatch(m => m && { ...m, judgeName: null })
+            http.get<MatchState>(`/matches/${matchId}/state`).then(r => setMatchState(r.data)).catch(() => {})
+        }
+
+        const handleJudge = (data: { matchId: string; judgeName: string }) => {
+            if (data.matchId === matchId) setMatch(m => m && { ...m, judgeName: data.judgeName })
+        }
+
+        socket.on(EVENTS.MATCH_JUDGE, handleJudge)
+        socket.on(EVENTS.MATCH_RESET, handleReset)
         socket.on(EVENTS.MATCH_STATE, handleMatchState)
         socket.on(EVENTS.DART_IN_PROGRESS, handleInProgress)
 
         return () => {
+            socket.off(EVENTS.MATCH_JUDGE, handleJudge)
+            socket.off(EVENTS.MATCH_RESET, handleReset)
             socket.off(EVENTS.MATCH_STATE, handleMatchState)
             socket.off(EVENTS.DART_IN_PROGRESS, handleInProgress)
         }
@@ -70,6 +94,7 @@ export default function SpectatorMatch() {
         socket.emit(EVENTS.SUBSCRIBE_MATCH, matchId!)
         if (id) socket.emit(EVENTS.SUBSCRIBE_TOURNAMENT, id)
         http.get<MatchState>(`/matches/${matchId}/state`).then(r => setMatchState(r.data)).catch(() => {})
+        http.get<Match>(`/matches/${matchId}`).then(r => setMatch(r.data)).catch(() => {})
     })
 
     if (!match) return <Loading />
@@ -92,9 +117,13 @@ export default function SpectatorMatch() {
 
     return (
         <div className="h-[100dvh] overflow-hidden bg-bg text-fg flex flex-col">
+            <Celebrations states={matchState ? [matchState] : []} getName={getName} />
             <PageHeader back backLabel="Tournament" title={leg ? `Leg ${leg.legNumber}` : 'Match'} />
 
-            <div className="bg-surface border-b border-line p-3 shrink-0 flex gap-2">
+            {match.judgeName && <p className="bg-surface text-xs text-muted text-center pt-2 shrink-0">Judge: {match.judgeName}</p>}
+
+            <div className="relative bg-surface border-b border-line p-3 shrink-0 flex gap-2">
+                {legWin && <Celebration winner={getName(legWin.playerId)} score={legWin.score ?? ''} />}
                 {match.players.map((playerId, i) => (
                     <ScorePanel key={playerId} playerId={playerId} turns={turns} name={getName(playerId)}
                         score={getDisplayScore(i)} active={i === currentPlayerIndex}
@@ -115,8 +144,8 @@ export default function SpectatorMatch() {
                     <div className="py-5 text-center border-b border-line animate-slide-up">
                         <p className="text-muted mb-1">Winner</p>
                         <p className="text-2xl font-bold">{getName(matchState.winnerId)}</p>
-                        {matchState.status === 'match_complete' && (
-                            <p className="text-xs text-muted mt-2">Returning to overview…</p>
+                        {matchState.status === 'match_complete' && !alreadyCompleteOnLoad.current && (
+                            <p className="text-xs text-muted mt-1">Returning to overview…</p>
                         )}
                     </div>
                 )}
@@ -144,36 +173,8 @@ export default function SpectatorMatch() {
                                     </span>
                                 )}
                             </div>
-                            {[...legData.turns].reverse().map((turn, i) => {
-                                const playerColor = players.find(p => p._id === turn.playerId)?.avatarColor ?? '#6b7280'
-                                return (
-                                    <div key={i} className={`flex items-center gap-3 px-4 py-2.5 border-b border-line ${
-                                        turn.isCheckout ? 'bg-accent-soft' : turn.isBust ? 'bg-danger-soft' : ''
-                                    }`}>
-                                        <div className="w-2 h-2 rounded-full shrink-0" style={{ background: playerColor }} />
-                                        <span className="text-sm font-medium text-fg w-16 truncate shrink-0">{getName(turn.playerId)}</span>
-                                        <div className="flex gap-1 flex-1 flex-wrap">
-                                            {turn.darts.map((d, j) => (
-                                                <span key={j} className={`text-xs px-1.5 py-0.5 rounded font-mono font-medium ${
-                                                    d.notation === 'MISS' ? 'bg-surface-2 text-muted' : 'bg-surface-2 text-fg'
-                                                }`}>{d.notation}</span>
-                                            ))}
-                                        </div>
-                                        <div className="flex items-center gap-2 shrink-0">
-                                            {turn.isBust ? (
-                                                <span className="text-xs text-danger font-semibold">Bust</span>
-                                            ) : turn.isCheckout ? (
-                                                <span className="text-xs text-success font-semibold">Checkout</span>
-                                            ) : (
-                                                <span className="text-sm font-bold tabular-nums text-fg">{turn.turnScore}</span>
-                                            )}
-                                            <span className="text-xs text-muted tabular-nums w-7 text-right">
-                                                {!turn.isBust && turn.remainingAfter > 0 ? turn.remainingAfter : ''}
-                                            </span>
-                                        </div>
-                                    </div>
-                                )
-                            })}
+                            <LegThrows turns={legData.turns} players={match.players} getName={getName}
+                                getColor={id => players.find(p => p._id === id)?.avatarColor ?? '#6b7280'} />
                         </div>
                     )
                 })}

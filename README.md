@@ -31,8 +31,8 @@ Silcher Dart Scorer manages competitive darts tournaments end-to-end:
 
 - **League phase** — Round-robin scheduler, configurable matches per player, live standings
 - **Knockout phase** — Top 4 or 8 players advance; consolation bracket gives every player a second match
-- **Live judging** — Mobile-friendly dart input pad; only one judge per match at a time
-- **Spectator views** — Live scores, checkout hints, animated match cards
+- **Live judging** — Mobile-friendly dart input pad; only one judge per match at a time. Judges give their name, shown with the match while they are on it and after it is finished
+- **Spectator views** — Live scores, darts and average, checkout hints, knockout tree, winner celebration, 180 animation
 - **Stats** — Career averages, 180s, highest checkout, per-tournament history
 
 Match state is derived from an event log, so a turn can be undone and a screen can be reloaded at any time.
@@ -54,7 +54,7 @@ graph TD
     end
 
     subgraph Docker
-        FE[Frontend\nVite + React\nPort 5173]
+        FE[Frontend\nnginx + built React app\nPort 8880]
         BE[Backend\nNestJS\nPort 3000]
         DB[(MongoDB\nPort 27017)]
     end
@@ -62,7 +62,7 @@ graph TD
     A -- HTTP + WebSocket\ndarts.local / localhost --> P
     B -- HTTP + WebSocket --> P
     C -- HTTP --> P
-    P -- localhost:5173 --> FE
+    P -- localhost:8880 --> FE
     FE -- /api proxy --> BE
     FE -- /socket.io proxy --> BE
     BE -- Mongoose --> DB
@@ -103,11 +103,9 @@ git clone <repo-url>
 cd SilcherDartScorer
 ```
 
-### 2 — Create environment file
+### 2 — PINs
 
-```bash
-echo 'ADMIN_PIN=choose-a-pin' > .env   # see Configuration
-```
+Nothing to do: the first `pnpm start` adds a random `ADMIN_PIN` and `JUDGE_PIN` to `.env` and prints both on every start. To choose your own, put them in `.env` yourself (see Configuration).
 
 ### 3 — Install dependencies (the host proxy needs them)
 
@@ -121,7 +119,7 @@ pnpm install
 docker compose build
 ```
 
-First build takes ~2 minutes (installs all dependencies, compiles the shared package). Subsequent starts are fast.
+The images contain the built app, so a change to the code takes effect with the next build. `pnpm start` builds first. Without internet the build can fail; `pnpm start` then warns and starts the last built version, so **start once online before the tournament**.
 
 ### 5 — Start the app
 
@@ -135,11 +133,13 @@ pnpm start
 | Any LAN device | http://darts.local (iOS, macOS, Windows 10+, Linux) |
 | Any LAN device (IP) | http://&lt;your-ip&gt; |
 
-The proxy answers mDNS queries for `darts.local` itself (pure Node, no `dns-sd` or Avahi needed), so it works the same on macOS, Linux and Windows. It advertises only the LAN address, not Docker bridges. To use a different hostname, set `MDNS_HOST=myname` before starting.
+The spectator screen shows a QR code for the IP address once another device in the same network has opened the app. The app cannot test this itself, because a firewall lets the host's own requests through. **Admin → Network access** shows the address to try and why the code is hidden.
+
+The proxy answers mDNS queries for `darts.local` itself (pure Node, no `dns-sd` or Avahi needed), so it works on macOS, Linux and Windows. `pnpm start` and `pnpm dev` use Unix shell syntax, so on Windows run the commands from `package.json` one by one. It advertises only the LAN address, not Docker bridges. To use a different hostname, set `MDNS_HOST=myname` before starting.
 
 - **Port 80** needs privileges on Linux and macOS. Either start on another port (`PORT=8080 pnpm start`, then use `http://darts.local:8080`) or allow it once on Linux: `sudo sysctl net.ipv4.ip_unprivileged_port_start=80`.
 - **Android** often cannot resolve `.local` names. Use the IP address, or add a DNS entry (for example `darts.lan`) in your router or Pi-hole, with a fixed DHCP lease for the host.
-- A firewall on the host must allow the proxy port.
+- A firewall on the host must allow the proxy port. **Admin → Network access** shows the `ufw` commands to allow it and to remove the rule again.
 
 ---
 
@@ -149,18 +149,21 @@ Docker Compose reads these from `.env` in the project root:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `ADMIN_PIN` | `1234` | PIN for the admin area: tournaments, editing and deleting players, backup |
-| `HOST_IP` | _(auto)_ | LAN IP returned by `GET /network-ip` |
+| `ADMIN_PIN` | random | PIN for the admin area: tournaments, editing and deleting players, backup. `pnpm start` refuses `1234` |
+| `JUDGE_PIN` | random | PIN judges enter to start, score, undo and reset tournament matches. The admin PIN works too |
+| `HOST_IP` | _(auto)_ | LAN IP returned by `GET /network-ip` (the app itself does not use it) |
 
 The host proxy reads these from the shell (`PORT=8080 pnpm start`):
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PORT` | `80` | Port the proxy listens on |
-| `MDNS_HOST` | `darts` | mDNS hostname (advertised as `<name>.local`). The QR code on the spectator screen always shows `http://darts.local` |
-| `UPSTREAM` | `http://127.0.0.1:5173` | Where the proxy forwards to |
+| `MDNS_HOST` | `darts` | mDNS hostname (advertised as `<name>.local`). The QR code uses the IP address instead |
+| `UPSTREAM` | `http://127.0.0.1:8880` (`pnpm start`), `:5173` (`pnpm dev`) | Where the proxy forwards to |
 
-> **Security note**: `ADMIN_PIN` is sent as a Bearer token over plain HTTP, so change it before using a shared network. Scoring needs no PIN: anyone on the network can start, score, undo and reset matches and delete quick matches.
+> **Judge PIN off**: **Admin → Judges** can switch the judge PIN off. Then anyone on the network can start, score, undo and reset matches. The setting is kept until switched on again.
+>
+> **Security note**: PINs travel over plain HTTP, so they keep out guests, not someone who records the network traffic. After 10 wrong PINs a device is refused for five minutes; devices behind one extra router count as one. Quick matches and creating players need no PIN. MongoDB (no password) and the backend listen on this machine only; other devices go through the proxy.
 
 ---
 
@@ -174,11 +177,7 @@ pnpm start
 
 Starts all Docker services, then launches the host-level proxy on port 80. The proxy handles LAN routing and answers mDNS for `darts.local`. Press **Ctrl+C** to stop everything cleanly.
 
-The first page load after startup may take 15–30 seconds while Vite compiles inside the container. Watch progress with:
-
-```bash
-docker logs -f dart-frontend
-```
+The app runs as built images: nginx serves the frontend and the backend runs compiled. Editing files or switching branches does not change the running app.
 
 ### Development (hot-reload)
 
@@ -191,7 +190,7 @@ docker compose up -d mongodb
 MONGO_URI=mongodb://localhost:27017/dart_tracker pnpm dev
 ```
 
-`pnpm dev` starts the backend, the frontend dev server and the host proxy together. All three hot-reload on file changes.
+`pnpm dev` starts the backend, the frontend dev server and the host proxy together. Backend and frontend reload on file changes; restart it after changing the proxy.
 
 ### Run tests
 
@@ -203,7 +202,18 @@ cd apps/backend && pnpm test
 cd apps/backend && MONGO_URI=mongodb://localhost:27017/dart_test pnpm test:e2e
 
 # Frontend layout and usability tests (Playwright, API and socket are mocked)
+# Once: cd apps/frontend && pnpm exec playwright install
 cd apps/frontend && pnpm test:ui
+
+# Proxy
+cd apps/proxy && pnpm test
+
+# Unit, proxy and UI tests together
+pnpm test
+
+# Whole tournaments against a throwaway database (needs Docker): every size and
+# correction through the API, then one clicked through admin, judge and spectator
+pnpm test:tournament
 ```
 
 ---
@@ -219,6 +229,9 @@ graph TD
     Landing --> Judge["/judge\nMatch select"]
     Landing --> QM["/quick-match\nQuick match hub"]
     Landing --> Stats["/stats\nPlayer stats"]
+    Stats --> PS["/stats/players/:id\nPlayer detail"]
+    TV --> TS["/stats/tournaments/:id\nTournament stats"]
+    QM --> QMN["/quick-match/new\nSet up quick match"]
     Landing --> Admin["/admin/login\nAdmin login"]
 
     Spectator --> TV["/spectator/tournaments/:id\nLive tournament view"]
@@ -267,7 +280,7 @@ stateDiagram-v2
   - Matches per player (e.g. 3 → each player plays ~3 league games)
   - League legs to win (e.g. 2 → first to 2 legs wins a match)
   - Knockout legs to win (e.g. 3 → best of 5 in knockout)
-  - Number of boards (parallel matches)
+  - Number of boards (a started match gets the lowest free one; with all in use it starts without a board)
   - Knockout size (top 4 or top 8 advance)
 
 **2. Start tournament**
@@ -276,16 +289,18 @@ stateDiagram-v2
 - Initialises standings with zero values
 
 **3. Play league matches**
-- Admin starts each match (choosing who throws first)
+- Admin starts each match (choosing who throws first). A match cannot start while one of its players is still in another one
 - Judges enter throws via the judge pad
+- The admin can remove a match's judge (**Remove judge**); their device returns to the start screen and the match is free
 - Standings update live after each completed match
-- Sorted by: Points → Leg difference → Legs won
+- Sorted by: points → leg difference → legs won → direct matches (only if all tied players have met) → 3-dart average
 
 **4. Advance to knockout**
 - Available when all league matches are complete
 - Top N players (by standing) seed into the bracket
 - Knockout legs can be overridden at this point (e.g. change from 2 to 3 legs)
-- Semi-finals created immediately; later rounds created automatically as matches complete
+- From here on league matches can no longer be undone or reset
+- The first round (semi-finals, or quarter-finals with 8) is created immediately; later rounds created automatically as matches complete
 
 **5. Knockout play**
 - Winners advance, losers drop to consolation bracket
@@ -296,6 +311,7 @@ stateDiagram-v2
 **6. Complete**
 - Triggered automatically when all bracket positions are decided
 - Can also be triggered manually by admin
+- A player in an unfinished tournament cannot be deleted
 - Deleting a tournament removes its unfinished matches. Finished matches stay in the player stats as "Deleted tournament"
 
 ---
@@ -476,9 +492,9 @@ interface MatchEvent {
 }
 
 // Event types in order of a typical match:
-// match_started → leg_started → throw → (bust | checkout) → leg_ended
-// → leg_started → ... → match_ended
-// Also: paused, resumed, undo
+// match_started → throw | bust | checkout (one per turn) → leg_ended (after a checkout)
+// → leg_started → ... → leg_ended → match_ended
+// Defined but never recorded: paused, resumed, undo
 ```
 
 ### MatchState (in-memory, never stored)
@@ -555,6 +571,8 @@ All routes are prefixed with `/api` by the Vite server, which forwards them to t
 | Method | Path | Guard | Description |
 |--------|------|-------|-------------|
 | `GET` | `/auth/verify` | Admin | Verify PIN; returns `{ok: true}` |
+| `GET` | `/auth/judge` | Judge or admin | Verify a PIN. Starting, throwing, undoing and resetting a tournament match need one too |
+| `GET` `PATCH` | `/auth/settings` | Public / Admin | `{judgePinRequired}`: whether judges need a PIN |
 
 ### Players
 
@@ -591,7 +609,7 @@ All routes are prefixed with `/api` by the Vite server, which forwards them to t
     "matchesPerPlayer": 3,    // target league matches per player
     "groupLegsToWin": 2,      // legs to win a league match
     "knockoutLegsToWin": 3,   // legs to win a knockout match
-    "boardCount": 2,          // parallel boards available
+    "boardCount": 2,          // matches get a board number when started
     "knockoutSize": 4         // 4 | 8 players advance
   }
 }
@@ -611,6 +629,7 @@ All routes are prefixed with `/api` by the Vite server, which forwards them to t
 | `POST` | `/matches/:id/throw` | — | `{judgeId, darts[], expectedTurn, ...rules}` | Submit a turn; `409` if a turn is already recorded in its place |
 | `POST` | `/matches/:id/undo` | — | `{...rules}` | Undo last throw |
 | `POST` | `/matches/:id/reset` | — | — | Delete all turns; the match is pending again |
+| `DELETE` | `/matches/:id/judge` | Admin | — | Remove the judge of a match |
 | `PATCH` | `/matches/:id/pause` | Admin | — | Pause match |
 | `PATCH` | `/matches/:id/resume` | Admin | — | Resume match |
 
@@ -645,6 +664,12 @@ A quick match needs at least two different players. Undo and reset answer `400` 
 | `GET` | `/health` | `{status: 'ok'}` |
 | `GET` | `/network-ip` | `{ip}`: `HOST_IP`, or the detected LAN address |
 
+### Host proxy
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/proxy-status` | No `/api` prefix, answered by the proxy: `{lanIp, port, seenRemote}` |
+
 ### Backup (Admin only)
 
 | Method | Path | Description |
@@ -665,7 +690,7 @@ The WebSocket gateway runs on the same port as the HTTP server (multiplexed by s
 |-------|---------|------------|
 | `subscribe:tournament` | `tournamentId: string` | `tournament:{id}` |
 | `subscribe:match` | `matchId: string` | `match:{id}` |
-| `subscribe:board` | `board: number` | `board:{n}` |
+| `subscribe:board` | `board: number` | `board:{n}` (nothing is sent there yet) |
 | `subscribe:judges` | — | `judges:lobby` |
 
 ### Live dart entry (Client → Server)
@@ -673,7 +698,7 @@ The WebSocket gateway runs on the same port as the HTTP server (multiplexed by s
 | Event | Payload | Description |
 |-------|---------|-------------|
 | `dart:thrown` | `{matchId, darts: DartThrow[], playerId, remainingBefore}` | Broadcast current turn in progress to spectators |
-| `judge:claim` | `{matchId, judgeId}` | Claim exclusive judging rights; acknowledged with `{ok}`, `false` while another judge holds the match |
+| `judge:claim` | `{matchId, judgeId}` | Claim exclusive judging rights; acknowledged with `{ok}`, `false` while another judge holds the match. Leaving (`judge:release` or a lost connection) removes the judge's name from a running match |
 | `judge:release` | `{matchId}` | Release this socket's claim |
 
 ### State updates (Server → Client)
@@ -815,6 +840,8 @@ Manages the full socket lifecycle for any screen that displays a live match:
 ---
 
 ## Backup & Restore
+
+While the app runs under Docker, a backup is written to `backups/` within a minute of any change (the newest 1000 are kept). Restore one with **Import** below. They are on the same computer as the database, so copy one elsewhere now and then.
 
 Accessible from `/admin` → Data section.
 

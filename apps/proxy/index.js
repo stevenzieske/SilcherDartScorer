@@ -5,6 +5,7 @@ const http = require('http')
 const { createProxyServer } = require('http-proxy')
 const mdns = require('multicast-dns')
 const os = require('os')
+const { findLan, isLanPeer, mdnsAnswer } = require('./network')
 
 const PORT     = parseInt(process.env.PORT     ?? '80',                    10)
 const UPSTREAM = process.env.UPSTREAM          ?? 'http://127.0.0.1:5173'
@@ -12,15 +13,10 @@ const HOSTNAME = process.env.MDNS_HOST         ?? 'darts'  // advertised as <HOS
 
 // ── LAN IP ────────────────────────────────────────────────────────────────────
 
-function getLanIp() {
-    for (const [name, ifaces] of Object.entries(os.networkInterfaces())) {
-        if (/^(docker|br-|veth|virbr|vboxnet|vmnet|utun|tailscale)/.test(name)) continue
-        for (const iface of (ifaces ?? [])) {
-            if (iface.family === 'IPv4' && !iface.internal) return iface.address
-        }
-    }
-    return null
-}
+const getLanIp = () => findLan(os.networkInterfaces())?.address ?? null
+
+// The LAN address another device last reached us on: a new network has to be proven again
+let seenOnIp = null
 
 // ── Proxy server ──────────────────────────────────────────────────────────────
 
@@ -37,10 +33,27 @@ proxy.on('error', (_err, _req, res) => {
     }
 })
 
-const server = http.createServer((req, res) => proxy.web(req, res))
+// The backend limits PIN guessing per device. Set here, over anything the device sent
+const tagClient = req => { req.headers['x-client-ip'] = req.socket.remoteAddress }
+
+const server = http.createServer((req, res) => {
+    tagClient(req)
+    if (req.url !== '/proxy-status') return proxy.web(req, res)
+
+    // Answered here: only the host knows its network and who reaches it
+    const lanIp = getLanIp()
+    const subnet = findLan(os.networkInterfaces())?.cidr ?? null
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+    res.end(JSON.stringify({ lanIp, subnet, port: PORT, seenRemote: lanIp !== null && seenOnIp === lanIp }))
+})
+
+server.on('connection', socket => {
+    if (isLanPeer(socket.remoteAddress, os.networkInterfaces())) seenOnIp = getLanIp()
+})
 
 // Forward WebSocket upgrades (Socket.IO / Vite HMR)
 server.on('upgrade', (req, socket, head) => {
+    tagClient(req)
     socket.on('error', () => socket.destroy())
     proxy.ws(req, socket, head)
 })
@@ -79,15 +92,17 @@ server.listen(PORT, '0.0.0.0', () => {
 
 // ── mDNS (pure JS, same on macOS, Linux and Windows) ─────────────────────────
 
-// Answers A queries for <hostname>.local with the LAN address only (a library that
-// advertises every interface would also hand out Docker bridge addresses).
+// Answers for <hostname>.local with the LAN address only (a library that advertises every
+// interface would also hand out Docker bridge addresses).
 function registerMdns({ ip, hostname }) {
     const fqdn = `${hostname}.local`
     const responder = mdns()
-    responder.on('query', q => {
-        if (q.questions.some(x => (x.type === 'A' || x.type === 'ANY') && x.name.toLowerCase() === fqdn)) {
-            responder.respond({ answers: [{ name: fqdn, type: 'A', ttl: 120, data: ip }] })
-        }
+    responder.on('query', (q, from) => {
+        const reply = mdnsAnswer(q.questions, fqdn, ip)
+        if (!reply) return
+        responder.respond(reply)
+        // Also straight to the sender: some Wi-Fi access points drop multicast
+        responder.respond(reply, from)
     })
 
     const stop = () => {

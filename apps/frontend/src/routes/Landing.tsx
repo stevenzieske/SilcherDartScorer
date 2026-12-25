@@ -1,9 +1,10 @@
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { socket } from '../socket/socket.client'
 import PageHeader from '../components/ui/PageHeader'
 
 export default function Landing() {
     const navigate = useNavigate()
+    const removed = useLocation().state?.removed
 
     function enter(path: string) {
         if (!socket.connected) socket.connect()
@@ -22,6 +23,8 @@ export default function Landing() {
                     <h1 className="text-3xl font-extrabold tracking-tight">Silcher Dart Scorer</h1>
                     <p className="text-xs text-muted mt-1">v{__APP_VERSION__}</p>
                 </div>
+
+                {removed && <p className="note note-warning max-w-xs" role="status">The admin removed you from that match.</p>}
 
                 <div className="flex flex-col gap-3 w-full max-w-xs">
                     <div className="grid grid-cols-2 gap-3">

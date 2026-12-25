@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
     testDir: './tests',
+    testIgnore: 'live/**', // needs a real backend: pnpm test:tournament
     fullyParallel: true,
     retries: 0,
     reporter: 'list',
@@ -21,6 +22,8 @@ export default defineConfig({
     ],
     webServer: {
         command: 'pnpm dev',
+        // The tests mock the API; a running app must not answer what a test forgot
+        env: { BACKEND_URL: 'http://127.0.0.1:1' },
         url: 'http://localhost:5173',
         reuseExistingServer: true,
         timeout: 30_000,

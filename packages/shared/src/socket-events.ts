@@ -11,6 +11,7 @@ export const EVENTS = {
   DART_THROWN:           'dart:thrown',
   JUDGE_CLAIM_MATCH:     'judge:claim',
   JUDGE_RELEASE_MATCH:   'judge:release',
+  JUDGE_REMOVED:         'judge:removed',
 
   // Server → Client — match
   MATCH_STATE:           'match:state',
@@ -20,6 +21,8 @@ export const EVENTS = {
   MATCH_RESET:           'match:reset',
   BOARD_UPDATED:         'board:updated',
   DART_IN_PROGRESS:      'dart:in_progress',
+
+  MATCH_JUDGE:           'match:judge',
 
   // Server → Client — judges
   JUDGE_CLAIMS_UPDATED:  'judge:claims_updated',
@@ -40,7 +43,9 @@ export interface ServerToClientEvents {
   [EVENTS.MATCH_RESET]:           (data: { matchId: string }) => void
   [EVENTS.BOARD_UPDATED]:         (data: { board: number; matchId: string; state: MatchState }) => void
   [EVENTS.DART_IN_PROGRESS]:      (data: DartInProgressData) => void
+  [EVENTS.MATCH_JUDGE]:           (data: { matchId: string; judgeName: string }) => void
   [EVENTS.JUDGE_CLAIMS_UPDATED]:  (claims: Record<string, string>) => void
+  [EVENTS.JUDGE_REMOVED]:         (data: { matchId: string }) => void
   [EVENTS.LEAGUE_STANDINGS]:      (standings: LeagueStanding[]) => void
   [EVENTS.LEAGUE_ROUND_COMPLETE]: (data: { roundNumber: number; standings: LeagueStanding[] }) => void
   [EVENTS.PHASE_CHANGED]:         (data: { phase: 'knockout'; knockoutRounds: BracketRound[] }) => void
@@ -54,6 +59,6 @@ export interface ClientToServerEvents {
   [EVENTS.SUBSCRIBE_BOARD]:      (board: number) => void
   [EVENTS.SUBSCRIBE_JUDGES]:     () => void
   [EVENTS.DART_THROWN]:          (data: { matchId: string; darts: DartThrow[]; playerId: string; remainingBefore: number }) => void
-  [EVENTS.JUDGE_CLAIM_MATCH]:    (data: { matchId: string; judgeId: string }, ack?: (res: { ok: boolean }) => void) => void
+  [EVENTS.JUDGE_CLAIM_MATCH]:    (data: { matchId: string; judgeId: string; judgeName?: string; pin?: string }, ack?: (res: { ok: boolean; reason?: 'pin' | 'locked' }) => void) => void
   [EVENTS.JUDGE_RELEASE_MATCH]:  (data: { matchId: string }) => void
 }

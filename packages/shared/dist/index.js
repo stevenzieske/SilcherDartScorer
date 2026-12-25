@@ -23,6 +23,7 @@ __exportStar(require("./types/stats.types"), exports);
 __exportStar(require("./dto/admin-login.dto"), exports);
 __exportStar(require("./dto/create-player.dto"), exports);
 __exportStar(require("./dto/create-tournament.dto"), exports);
+__exportStar(require("./dto/settings.dto"), exports);
 __exportStar(require("./dto/submit-throw.dto"), exports);
 __exportStar(require("./dto/match.dto"), exports);
 __exportStar(require("./socket-events"), exports);

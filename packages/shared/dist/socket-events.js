@@ -10,6 +10,7 @@ exports.EVENTS = {
     DART_THROWN: 'dart:thrown',
     JUDGE_CLAIM_MATCH: 'judge:claim',
     JUDGE_RELEASE_MATCH: 'judge:release',
+    JUDGE_REMOVED: 'judge:removed',
     // Server → Client — match
     MATCH_STATE: 'match:state',
     MATCH_EVENT: 'match:event',
@@ -18,6 +19,7 @@ exports.EVENTS = {
     MATCH_RESET: 'match:reset',
     BOARD_UPDATED: 'board:updated',
     DART_IN_PROGRESS: 'dart:in_progress',
+    MATCH_JUDGE: 'match:judge',
     // Server → Client — judges
     JUDGE_CLAIMS_UPDATED: 'judge:claims_updated',
     // Server → Client — tournament

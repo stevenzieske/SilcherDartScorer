@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { serverMessage } from '../../api/serverMessage'
 import http from '../../api/client'
 import type { Player } from '@dart/shared'
 import PageHeader from '../../components/ui/PageHeader'
@@ -69,8 +70,8 @@ export default function PlayerList() {
         try {
             await http.delete(`/players/${id}`)
             load()
-        } catch {
-            setCreateError('Could not delete the player')
+        } catch (e) {
+            setCreateError(serverMessage(e, 'Could not delete the player'))
         }
     }
 

@@ -4,13 +4,15 @@ import http from '../../api/client'
 import { useTournamentStore } from '../../stores/tournament.store'
 import { usePlayers } from '../../hooks/usePlayers'
 import type { Match, Tournament } from '@dart/shared'
-import { MatchStatus, TournamentPhase, TournamentStatus } from '@dart/shared'
+import { EVENTS, MatchStatus, TournamentPhase, TournamentStatus } from '@dart/shared'
 import { serverMessage } from '../../api/serverMessage'
 import PageHeader from '../../components/ui/PageHeader'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import ThrowFirstDialog from '../../components/ui/ThrowFirstDialog'
 import Loading from '../../components/ui/Loading'
 import TournamentStatusBadge from '../../components/ui/TournamentStatusBadge'
+import { socket } from '../../socket/socket.client'
+import { useOnReconnect } from '../../socket/useOnReconnect'
 
 function statusBadge(m: Match) {
     if (m.status === MatchStatus.Completed) {
@@ -34,6 +36,7 @@ export default function TournamentManage() {
     const [error, setError] = useState('')
     const [confirmStart, setConfirmStart] = useState<Match | null>(null)
     const [confirmReset, setConfirmReset] = useState<Match | null>(null)
+    const [confirmRemove, setConfirmRemove] = useState<Match | null>(null)
     const [busy, setBusy] = useState<string | null>(null)
     const [confirmAdvance, setConfirmAdvance] = useState(false)
     const [koLegsInput, setKoLegsInput] = useState('')
@@ -46,6 +49,31 @@ export default function TournamentManage() {
 
     useEffect(() => { refreshMatches() }, [id])
 
+    // Judges come and go while this screen is open
+    useEffect(() => {
+        if (!socket.connected) socket.connect()
+        socket.emit(EVENTS.SUBSCRIBE_TOURNAMENT, id!)
+        const handleJudge = ({ matchId, judgeName }: { matchId: string; judgeName: string }) =>
+            setMatchDocs(prev => prev.map(m => m._id === matchId ? { ...m, judgeName } : m))
+        socket.on(EVENTS.MATCH_JUDGE, handleJudge)
+        return () => { socket.off(EVENTS.MATCH_JUDGE, handleJudge) }
+    }, [id])
+
+    useOnReconnect(() => {
+        socket.emit(EVENTS.SUBSCRIBE_TOURNAMENT, id!)
+        refreshMatches()
+    })
+
+    async function removeJudge(match: Match) {
+        setConfirmRemove(null)
+        try {
+            await http.delete(`/matches/${match._id}/judge`)
+            refreshMatches()
+        } catch (e) {
+            setError(serverMessage(e, 'Could not remove the judge'))
+        }
+    }
+
     const matchMap = new Map(matchDocs.map(m => [m._id, m]))
 
     async function startMatch(match: Match, startingPlayerIndex: 0 | 1) {
@@ -54,8 +82,8 @@ export default function TournamentManage() {
         try {
             await http.post(`/matches/${match._id}/start`, { startingPlayerIndex })
             refreshMatches()
-        } catch {
-            setError('Could not start the match')
+        } catch (e) {
+            setError(serverMessage(e, 'Could not start the match'))
         } finally {
             setBusy(null)
         }
@@ -127,7 +155,10 @@ export default function TournamentManage() {
     const t = activeTournament
 
     const actions = (match: Match | undefined) => match && (
-        <div className="flex gap-2 shrink-0">
+        <div className="ml-auto flex flex-wrap justify-end gap-2">
+            {match.judgeName && match.status !== MatchStatus.Completed && (
+                <button type="button" onClick={() => setConfirmRemove(match)} className="btn btn-outline btn-sm">Remove judge</button>
+            )}
             {match.status === MatchStatus.Pending && (
                 <button type="button" onClick={() => setConfirmStart(match)} disabled={busy === match._id} className="btn btn-primary btn-sm">
                     {busy === match._id ? '…' : 'Start'}
@@ -213,10 +244,11 @@ export default function TournamentManage() {
                                 {allSlots.map(sm => {
                                     const match = matchMap.get(sm.matchId)
                                     return (
-                                        <div key={sm.matchId} className="card flex items-center justify-between gap-3">
-                                            <div className="min-w-0 flex-1">
+                                        <div key={sm.matchId} className="card flex flex-wrap items-center justify-between gap-3">
+                                            <div className="min-w-40 flex-1">
                                                 <p className="font-semibold truncate">
                                                     {match ? match.players.map(pid => getName(pid)).join(' vs ') : `Match ${sm.matchOrder}`}
+                                                    {match?.judgeName && <span className="block text-xs text-muted">Judge: {match.judgeName}</span>}
                                                 </p>
                                                 {match && <div>{statusBadge(match)}</div>}
                                             </div>
@@ -252,8 +284,8 @@ export default function TournamentManage() {
                                                             : getName(slot.player2 as string)
                                                         return (
                                                             <div key={slot.slotIndex}
-                                                                className="card flex items-center justify-between gap-3">
-                                                                <div className="min-w-0 flex-1">
+                                                                className="card flex flex-wrap items-center justify-between gap-3">
+                                                                <div className="min-w-40 flex-1">
                                                                     <p className={`font-semibold truncate ${
                                                                         slot.player1 === 'TBD' ? 'text-muted' : ''
                                                                     }`}>
@@ -261,6 +293,7 @@ export default function TournamentManage() {
                                                                         <span className="text-muted mx-2">vs</span>
                                                                         <span className={slot.winnerId === slot.player2 ? 'text-warning-text' : ''}>{p2Name}</span>
                                                                     </p>
+                                                                    {match?.judgeName && <p className="text-xs text-muted">Judge: {match.judgeName}</p>}
                                                                     {match && <div className="mt-0.5">{statusBadge(match)}</div>}
                                                                     {slot.winnerId && !match && (
                                                                         <p className="text-xs text-warning-text">
@@ -292,6 +325,13 @@ export default function TournamentManage() {
                 <ConfirmDialog title="Reset match?" confirmLabel="Reset"
                     onConfirm={() => resetMatch(confirmReset)} onCancel={() => setConfirmReset(null)}>
                     <p>All scores of {confirmReset.players.map(pid => getName(pid)).join(' vs ')} will be deleted and the match returns to upcoming.</p>
+                </ConfirmDialog>
+            )}
+
+            {confirmRemove && (
+                <ConfirmDialog title="Remove judge?" confirmLabel="Remove"
+                    onConfirm={() => removeJudge(confirmRemove)} onCancel={() => setConfirmRemove(null)}>
+                    <p>{confirmRemove.judgeName} is sent to the start screen and the match is free for another judge. The score stays.</p>
                 </ConfirmDialog>
             )}
 
