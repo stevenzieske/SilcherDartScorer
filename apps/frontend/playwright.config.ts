@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 
+// Own port, so another project's dev server on 5173 is never tested by mistake
+const URL = 'http://localhost:5273'
+
 export default defineConfig({
     testDir: './tests',
     testIgnore: 'live/**', // needs a real backend: pnpm test:tournament
@@ -7,7 +10,7 @@ export default defineConfig({
     retries: 0,
     reporter: 'list',
     use: {
-        baseURL: 'http://localhost:5173',
+        baseURL: URL,
         trace: 'on-first-retry',
     },
     projects: [
@@ -21,11 +24,11 @@ export default defineConfig({
         },
     ],
     webServer: {
-        command: 'pnpm dev',
+        command: 'pnpm dev --port 5273 --strictPort',
         // The tests mock the API; a running app must not answer what a test forgot
         env: { BACKEND_URL: 'http://127.0.0.1:1' },
-        url: 'http://localhost:5173',
-        reuseExistingServer: true,
+        url: URL,
+        reuseExistingServer: false,
         timeout: 30_000,
     },
 })

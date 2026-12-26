@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Admin dashboard: "Nuke" is now "Delete all data" and asks you to type `DELETE`. "View" on a tournament match is now "Score".
 
 ### Fixed
+- Safari shows the admin note that the app was not started through the proxy.
 - Deleting a player now asks first.
 - An 8-player knockout now finishes: the 5th and 7th place results were written over the 3rd place match.
 - Two knockout matches finishing at the same moment no longer lose one result, and a double click on Start no longer creates every match twice.
