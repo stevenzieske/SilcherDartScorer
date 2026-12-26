@@ -18,8 +18,8 @@ export function useNetworkStatus() {
         const load = () => fetch('/proxy-status')
             .then(r => r.json())
             .then((s: NetworkStatus) => setStatus(typeof s.port === 'number' ? s : null))
-            // Not JSON: something other than the proxy answered. No answer at all: unknown
-            .catch(e => setStatus(e instanceof SyntaxError ? null : undefined))
+            // Not JSON: something other than the proxy answered. No answer at all: unknown. By name: Safari's is no SyntaxError instance
+            .catch(e => setStatus(e?.name === 'SyntaxError' ? null : undefined))
         load()
         const timer = setInterval(load, 5000)
         return () => clearInterval(timer)
