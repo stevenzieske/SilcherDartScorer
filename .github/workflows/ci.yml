@@ -19,7 +19,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @dart/shared build
       - run: pnpm --filter backend test
-      - run: node --test apps/proxy
+      - run: pnpm -C apps/proxy test
       - run: pnpm --filter frontend exec tsc -b
       - run: pnpm --filter frontend exec playwright install --with-deps chromium webkit
       - run: pnpm --filter frontend test:ui
